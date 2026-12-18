@@ -1,0 +1,27 @@
+# Build output
+build/
+bin/
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dll
+*.so
+*.dylib
+
+# WebAssembly build output (debugger)
+web/dist/
+*.wasm
+
+# Python (later: VQE, Qiskit comparisons)
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
