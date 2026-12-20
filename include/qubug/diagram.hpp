@@ -2,6 +2,7 @@
 #include <string>
 
 #include "qubug/circuit.hpp"
+#include "qubug/stepper.hpp"
 
 namespace qubug {
 
@@ -15,5 +16,9 @@ namespace qubug {
 // line would cross another gate in its layer, the layer is split into
 // extra columns so nothing overlaps.
 std::string draw(const Circuit& c);
+
+// Same, colored with ANSI codes to show a Stepper's progress: gates already
+// applied are green, the gate applied last is shown inverted.
+std::string draw(const Stepper& st);
 
 }  // namespace qubug

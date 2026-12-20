@@ -1,9 +1,23 @@
 #include "qubug/circuit.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <stdexcept>
 
 namespace qubug {
+
+std::string name(const Gate& g) {
+    static const char* names[] = {"H", "X", "Y", "Z", "S", "T", "RX", "RY", "RZ", "CX", "CZ"};
+    char buf[48];
+    const char* nm = names[int(g.kind)];
+    if (g.kind == Gate::Kind::CX || g.kind == Gate::Kind::CZ)
+        std::snprintf(buf, sizeof buf, "%s(%d, %d)", nm, g.q0, g.q1);
+    else if (g.kind == Gate::Kind::RX || g.kind == Gate::Kind::RY || g.kind == Gate::Kind::RZ)
+        std::snprintf(buf, sizeof buf, "%s(%d, %.2f)", nm, g.q0, g.theta);
+    else
+        std::snprintf(buf, sizeof buf, "%s(%d)", nm, g.q0);
+    return buf;
+}
 
 State& operator<<(State& s, const Gate& g) {
     using K = Gate::Kind;

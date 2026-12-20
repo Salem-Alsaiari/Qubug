@@ -52,9 +52,14 @@ std::string cell(const Label& l, int width, const std::string& fill) {
     return repeat(fill, left) + l.text + repeat(fill, width - l.width - left);
 }
 
-}  // namespace
+std::string draw_impl(const Circuit& c, const Stepper* st) {
+    // ANSI style per gate: "" = plain
+    std::vector<std::string> style(c.gates().size());
+    if (st) {
+        for (std::size_t k = 0; k < st->position(); ++k) style[st->gate_at_step(k)] = "\x1b[32m";
+        if (!st->at_start()) style[st->gate_at_step(st->position() - 1)] = "\x1b[7m";
+    }
 
-std::string draw(const Circuit& c) {
     const int n = c.num_qubits();
     const auto& gates = c.gates();
 
@@ -96,7 +101,10 @@ std::string draw(const Circuit& c) {
             Label l{"─", 1};
             for (std::size_t gi : col) {
                 const Gate& g = gates[gi];
-                if (q == g.q0 || q == g.q1) l = label(g, q);
+                if (q == g.q0 || q == g.q1) {
+                    l = label(g, q);
+                    if (!style[gi].empty()) l.text = style[gi] + l.text + "\x1b[0m";  // width unchanged
+                }
                 else if (lo(g) < q && q < hi(g)) l = {"┼", 1};  // line passes through
             }
             wire[q] += cell(l, width, "─");
@@ -120,5 +128,10 @@ std::string draw(const Circuit& c) {
     }
     return out;
 }
+
+}  // namespace
+
+std::string draw(const Circuit& c) { return draw_impl(c, nullptr); }
+std::string draw(const Stepper& st) { return draw_impl(st.circuit(), &st); }
 
 }  // namespace qubug
