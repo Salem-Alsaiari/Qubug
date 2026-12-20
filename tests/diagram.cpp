@@ -82,6 +82,31 @@ int main() {
         if (!ok) ++failures;
     }
 
+    {
+        Circuit c(2);
+        c << H(0) << CX(0, 1);
+        Stepper st(c);
+        const bool plain = draw(st) == draw(c);  // nothing applied yet -> no color
+        st.next();
+        const std::string one = draw(st);
+        st.next();
+        const std::string two = draw(st);
+        const bool ok = plain
+            && one.find("\x1b[7mH\x1b[0m") != std::string::npos     // H is the last gate
+            && one.find("\x1b[32m") == std::string::npos
+            && two.find("\x1b[32mH\x1b[0m") != std::string::npos    // H now just applied
+            && two.find("\x1b[7m●\x1b[0m") != std::string::npos
+            && two.find("\x1b[7m⊕\x1b[0m") != std::string::npos;
+        std::printf("%s  draw(stepper) highlights applied and last gate\n", ok ? "PASS" : "FAIL");
+        if (!ok) ++failures;
+    }
+    {
+        const bool ok = name(H(0)) == "H(0)" && name(CX(0, 1)) == "CX(0, 1)"
+            && name(RY(1, 0.5)) == "RY(1, 0.50)";
+        std::printf("%s  gate names\n", ok ? "PASS" : "FAIL");
+        if (!ok) ++failures;
+    }
+
     std::printf("\n%s (%d failed)\n", failures ? "FAILED" : "ALL PASSED", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

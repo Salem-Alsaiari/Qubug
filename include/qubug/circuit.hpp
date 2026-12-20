@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <string>
 #include <vector>
 
 #include "qubug/state.hpp"
@@ -26,6 +27,9 @@ inline Gate RY(int q, double th) { return {Gate::Kind::RY, q, -1, th}; }
 inline Gate RZ(int q, double th) { return {Gate::Kind::RZ, q, -1, th}; }
 inline Gate CX(int control, int target) { return {Gate::Kind::CX, control, target}; }
 inline Gate CZ(int control, int target) { return {Gate::Kind::CZ, control, target}; }
+
+// Readable form, e.g. "H(0)", "CX(0, 1)", "RY(1, 0.50)"
+std::string name(const Gate& g);
 
 // Apply a gate to a state right away: s << H(0) << CX(0, 1);
 State& operator<<(State& s, const Gate& g);
