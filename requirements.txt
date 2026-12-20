@@ -1,0 +1,3 @@
+# Only needed for `make qiskit-check` (cross-checking Qubug against Qiskit)
+qiskit>=2.0
+numpy
