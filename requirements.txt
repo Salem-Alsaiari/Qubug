@@ -1,3 +1,5 @@
-# Only needed for `make qiskit-check` (cross-checking Qubug against Qiskit)
+# Only needed for `make qiskit-check` and `make bench` (comparing Qubug with Qiskit Aer and qsim)
 qiskit>=2.0
 numpy
+qiskit-aer
+qsimcirq

@@ -10,7 +10,7 @@ void apply_inverse(State& s, const Gate& g) {
     using K = Gate::Kind;
     switch (g.kind) {
         case K::S: s.apply1(g.q0, 1, 0, 0, cplx(0, -1)); break;  // S dagger
-        case K::T: s.apply1(g.q0, 1, 0, 0, std::polar(1.0, -std::atan(1.0))); break;  // T dagger
+        case K::T: s.apply1(g.q0, 1, 0, 0, cplx(std::polar(1.0, -std::atan(1.0)))); break;  // T dagger
         case K::RX: s.rx(g.q0, -g.theta); break;
         case K::RY: s.ry(g.q0, -g.theta); break;
         case K::RZ: s.rz(g.q0, -g.theta); break;
