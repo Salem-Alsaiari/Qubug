@@ -3,85 +3,142 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qubug debugger</title>
+<title>Qubug: step through a quantum circuit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=STIX+Two+Text:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  /* colors and type follow ../DESIGN.md (dark theme) */
   :root {
-    --bg: #000; --raised: #0f1511; --fill: #1f1f1f;
-    --line: #191f1b; --line-strong: #353d37;
-    --ink: #fff; --ink-soft: #f0f6fc; --muted: #a4aea6;
-    --green: #08872b; --green-bright: #5fed83; --green-wash: #0d3024;
-    --link: #a2daff; --err: #ff8a80;
-    --mono: "Mona Sans Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-    --sans: "Mona Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --paper: #eef1f4; --sheet: #fbfcfd; --ink: #16213b; --ink-soft: #4a5570;
+    --wire: #a3acbb; --rule: #d6dbe3; --accent: #3a3fd8; --accent-wash: #e3e4fb; --err: #b3261e;
+    --serif: "STIX Two Text", "Cambria Math", Georgia, serif;
+    --sans: "Atkinson Hyperlegible", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink-soft); font: 14px/1.5 var(--sans); }
-  header { display: flex; align-items: baseline; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0; font-size: 20px; color: var(--ink); font-weight: 600; }
-  .label { font: 12px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-  main { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 57px); }
-  aside { padding: 24px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
-  section { padding: 24px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-  textarea { width: 100%; height: 280px; resize: vertical; background: var(--raised); color: var(--ink-soft);
-    border: 1px solid var(--line-strong); border-radius: 6px; padding: 12px; font: 13px/1.6 var(--mono); }
-  textarea:focus, button:focus-visible { outline: 2px solid var(--green-bright); outline-offset: 2px; }
-  button { font: 500 14px var(--sans); border-radius: 6px; border: 1px solid var(--line-strong);
-    background: var(--fill); color: var(--ink); padding: 8px 14px; cursor: pointer; }
-  button:hover:not(:disabled) { border-color: var(--muted); }
-  button:disabled { opacity: .4; cursor: default; }
-  button.primary { background: var(--green); border-color: var(--green); }
-  .hint { color: var(--muted); font-size: 12px; margin: 0; }
-  #error { color: var(--err); font: 12px var(--mono); white-space: pre-wrap; margin: 0; }
-  .card { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); padding: 16px; overflow-x: auto; }
-  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  #status { margin-left: auto; font: 13px var(--mono); color: var(--muted); }
-  #status b { color: var(--green-bright); font-weight: 500; }
-  svg text { font-family: var(--mono); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); }
+  .page { max-width: 1240px; margin: 0 auto; padding: 32px 24px 48px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 28px; }
+  h1 { margin: 0; font: 600 40px/1 var(--serif); letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--ink-soft); max-width: 60ch; }
+  header a { margin-left: auto; color: var(--ink-soft); font-size: 14px; }
+
+  .layout { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .panel { min-width: 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
+  h2 { margin: 0 0 12px; font: 600 20px/1.2 var(--serif); }
+
+  /* editor */
+  label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  textarea { width: 100%; height: 240px; resize: vertical; padding: 12px; border: 1px solid var(--rule); border-radius: 6px;
+    background: var(--paper); color: var(--ink); font: 15px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .hint { margin: 8px 0 16px; font-size: 13px; color: var(--ink-soft); }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+  #error { margin: 12px 0 0; color: var(--err); font-size: 14px; }
+  #error:empty { display: none; }
+
+  button { font: 700 14px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule);
+    border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--wire); background: #fff; }
+  button:disabled { color: var(--wire); cursor: default; }
+  button.primary { width: 100%; padding: 10px; background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #2f33b8; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* circuit */
+  .score { overflow-x: auto; padding-bottom: 4px; }
+  .score svg { display: block; }
   .gate { cursor: pointer; }
-  table { border-collapse: collapse; width: 100%; font: 13px var(--mono); }
-  th { text-align: left; font-weight: 400; color: var(--muted); padding: 0 12px 8px 0; }
-  td { padding: 4px 12px 4px 0; border-top: 1px solid var(--line); white-space: nowrap; }
-  .bar { height: 10px; background: var(--green-bright); border-radius: 2px; }
-  .empty { color: var(--muted); }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+  .gate:focus-visible { outline: none; }
+  .gate:focus-visible rect, .gate:focus-visible circle { stroke: var(--accent); stroke-width: 3; }
+
+  .transport { display: grid; grid-template-columns: auto 1fr auto; gap: 12px 16px; align-items: center; margin-top: 16px;
+    padding-top: 16px; border-top: 1px solid var(--rule); }
+  .buttons { display: flex; gap: 6px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  #status { font-size: 14px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #status strong { color: var(--ink); }
+
+  /* state */
+  .stack { display: grid; gap: 24px; min-width: 0; }
+  #state { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: 13px; font-weight: 700; color: var(--ink-soft); padding: 0 12px 8px 0; }
+  td { padding: 6px 12px 6px 0; border-top: 1px solid var(--rule); white-space: nowrap; }
+  td.ket { font: 19px var(--serif); }
+  td.num { font-family: var(--serif); font-size: 17px; }
+  td.barcell { width: 45%; }
+  .bar { height: 14px; border-radius: 3px; transition: width 160ms ease-out; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .legend { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--ink-soft); }
+  .wheel { width: 22px; height: 22px; border-radius: 50%;
+    background: conic-gradient(from 90deg, hsl(0 70% 46%), hsl(90 70% 40%), hsl(180 70% 38%), hsl(270 70% 52%), hsl(360 70% 46%)); }
+
+  @media (max-width: 820px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .transport { grid-template-columns: 1fr; }
+    header a { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 </style>
 </head>
 <body>
-<header><h1>Qubug</h1><span class="label">Step-through debugger</span></header>
-<main>
-  <aside>
-    <label class="label" for="src">Circuit</label>
-    <textarea id="src" spellcheck="false">qubits 3
-h 0
-h 1
-cx 0 1
-ry 1 0.5
-cz 0 1
-t 0
-cx 1 2
-h 0</textarea>
-    <p class="hint">Gates: h x y z s t · rx ry rz &lt;q&gt; &lt;angle&gt; · cx cz &lt;control&gt; &lt;target&gt;. Up to 10 qubits.</p>
-    <button class="primary" id="run">Load circuit</button>
-    <p id="error" role="alert"></p>
-  </aside>
-  <section>
-    <div class="controls">
-      <button id="reset" title="Reset (Home)">⏮ Reset</button>
-      <button id="backLayer" title="Back one layer (Shift+←)">« Layer</button>
-      <button id="back" title="Back one gate (←)">‹ Back</button>
-      <button id="next" title="Next gate (→)">Next ›</button>
-      <button id="nextLayer" title="Next layer (Shift+→)">Layer »</button>
-      <button id="end" title="Run to end (End)">End ⏭</button>
-      <span id="status" aria-live="polite"></span>
+<div class="page">
+  <header>
+    <h1>Qubug</h1>
+    <p>Step through a quantum circuit one gate at a time and watch the state change.</p>
+    <a href="https://github.com/Salem-Alsaiari/Qubug">Source on GitHub</a>
+  </header>
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="edit-h">
+      <h2 id="edit-h">Circuit</h2>
+      <ul class="examples" aria-label="Example circuits">
+        <li><button data-example="demo">Demo</button></li>
+        <li><button data-example="bell">Bell pair</button></li>
+        <li><button data-example="ghz">GHZ</button></li>
+        <li><button data-example="kick">Phase kickback</button></li>
+      </ul>
+      <label for="src">Gates, one per line</label>
+      <textarea id="src" spellcheck="false"></textarea>
+      <p class="hint">One-qubit: h x y z s t <i>q</i><br>Rotations: rx ry rz <i>q angle</i><br>Two-qubit: cx cz <i>control target</i><br>Up to 10 qubits.</p>
+      <button class="primary" id="run">Load circuit</button>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="score-h">
+        <h2 id="score-h">Steps</h2>
+        <div class="score"><svg id="diagram" role="group" aria-label="Circuit diagram. Select a gate to run up to it."></svg></div>
+        <div class="transport">
+          <div class="buttons">
+            <button id="reset" title="Back to the start (Home)">Start</button>
+            <button id="back" title="Undo one gate (←), one layer with Shift">Back</button>
+            <button id="next" title="Apply one gate (→), one layer with Shift">Next</button>
+            <button id="end" title="Run to the end (End)">End</button>
+          </div>
+          <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+          <span id="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="state-h">
+        <h2 id="state-h">State</h2>
+        <div id="state"></div>
+        <div class="legend"><span class="wheel" aria-hidden="true"></span>Bar colour shows the phase: red at 0°, cyan at 180°.</div>
+      </section>
     </div>
-    <div class="card"><div class="label" style="margin-bottom:12px">Circuit</div><svg id="diagram"></svg></div>
-    <div class="card"><div class="label" style="margin-bottom:12px">State</div><div id="state"></div></div>
-  </section>
-</main>
+  </div>
+</div>
+
 <script src="dist/qubug.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const EXAMPLES = {
+  demo: "qubits 3\nh 0\nh 1\ncx 0 1\nry 1 0.5\ncz 0 1\nt 0\ncx 1 2\nh 0",
+  bell: "qubits 2\nh 0\ncx 0 1",
+  ghz: "qubits 3\nh 0\ncx 0 1\ncx 1 2",
+  kick: "qubits 2\nx 1\nh 0\nh 1\ncx 0 1\nh 0",
+};
 let trace = null, pos = 0;
 
 // The C++ simulator, compiled to WebAssembly (make wasm)
@@ -89,11 +146,11 @@ const qubug = createQubug().then(m => m.cwrap("qubug_trace", "string", ["string"
 
 async function load() {
   const result = JSON.parse((await qubug)($("src").value));
-  $("error").textContent = result.error ?? "";
+  $("error").textContent = result.error ? `Can't load this circuit: ${result.error}. Fix that line and load again.` : "";
   if (result.error) return;
   trace = result;
-  pos = 0;
-  render();
+  $("scrub").max = trace.steps.length;
+  go(0);
 }
 
 // Step positions where a new layer starts (steps run in layer order)
@@ -110,69 +167,84 @@ function go(p) {
 }
 
 const move = {
-  next: () => go(pos + 1), back: () => go(pos - 1), reset: () => go(0), end: () => go(Infinity),
-  nextLayer: () => go(layerStarts().find(s => s > pos) ?? Infinity),
-  backLayer: () => go(layerStarts().filter(s => s < pos).pop() ?? 0),
+  next: e => e?.shiftKey ? go(layerStarts().find(s => s > pos) ?? Infinity) : go(pos + 1),
+  back: e => e?.shiftKey ? go(layerStarts().filter(s => s < pos).pop() ?? 0) : go(pos - 1),
+  reset: () => go(0),
+  end: () => go(Infinity),
 };
 for (const k in move) $(k).onclick = move[k];
 $("run").onclick = load;
+$("scrub").oninput = e => go(+e.target.value);
+document.querySelectorAll("[data-example]").forEach(b =>
+  b.onclick = () => { $("src").value = EXAMPLES[b.dataset.example]; load(); });
 
 document.addEventListener("keydown", e => {
-  if (e.target === $("src")) return;
-  const k = { ArrowRight: e.shiftKey ? "nextLayer" : "next", ArrowLeft: e.shiftKey ? "backLayer" : "back",
-              Home: "reset", End: "end" }[e.key];
-  if (k) { e.preventDefault(); move[k](); }
+  if (e.target.matches("textarea, input")) return;
+  const k = { ArrowRight: "next", ArrowLeft: "back", Home: "reset", End: "end" }[e.key];
+  if (k) { e.preventDefault(); move[k](e); }
 });
 
 function render() {
   const n = trace.steps.length;
-  $("back").disabled = $("backLayer").disabled = $("reset").disabled = pos === 0;
-  $("next").disabled = $("nextLayer").disabled = $("end").disabled = pos === n;
+  $("back").disabled = $("reset").disabled = pos === 0;
+  $("next").disabled = $("end").disabled = pos === n;
+  $("scrub").value = pos;
   const last = pos ? trace.steps[pos - 1] : null;
-  $("status").innerHTML = `step <b>${pos}</b>/${n}` +
-    (last ? ` · layer ${last.layer + 1}/${trace.depth} · last <b>${last.name}</b>` : "");
+  $("status").innerHTML = `Step <strong>${pos}</strong> of ${n}` + (last ? `, applied <strong>${last.name}</strong>` : "");
   drawCircuit();
   drawState();
 }
 
+const phaseColor = deg => `hsl(${(deg + 360) % 360} 70% 45%)`;
+
 // shortcut: one column per layer, so a CX line can pass behind another gate in
 // its layer; split layers into columns like src/diagram.cpp if that gets confusing
 function drawCircuit() {
-  const COL = 84, ROW = 48, X0 = 44, Y0 = 24, nq = trace.qubits;
-  const w = X0 + Math.max(trace.depth, 1) * COL + 20, h = Y0 + (nq - 1) * ROW + 24;
+  const COL = 80, ROW = 52, X0 = 48, Y0 = 30, nq = trace.qubits;
+  const w = X0 + Math.max(trace.depth, 1) * COL + 24, h = Y0 + (nq - 1) * ROW + 30;
+  const ink = "#16213b", wire = "#a3acbb", accent = "#3a3fd8", sheet = "#fbfcfd";
   let s = "";
   for (let q = 0; q < nq; q++)
-    s += `<text x="0" y="${Y0 + q * ROW + 4}" fill="#a4aea6" font-size="12">q${q}</text>` +
-         `<line x1="${X0 - 12}" x2="${w}" y1="${Y0 + q * ROW}" y2="${Y0 + q * ROW}" stroke="#353d37"/>`;
+    s += `<text x="0" y="${Y0 + q * ROW + 6}" font-family="STIX Two Text, serif" font-size="18" fill="${ink}">q<tspan dy="4" font-size="13">${q}</tspan></text>` +
+         `<line x1="${X0 - 14}" x2="${w}" y1="${Y0 + q * ROW}" y2="${Y0 + q * ROW}" stroke="${wire}"/>`;
+  // playhead: just after the last gate applied
+  const px = pos ? X0 + trace.steps[pos - 1].layer * COL + COL / 2 + 30 : X0 - 20;
+  s += `<line x1="${px}" x2="${px}" y1="8" y2="${h - 8}" stroke="${accent}" stroke-width="2" stroke-dasharray="4 4"/>`;
   trace.steps.forEach((g, k) => {
     const done = k < pos, current = k === pos - 1;
-    const c = current ? "#5fed83" : done ? "#08872b" : "#a4aea6";
+    const stroke = current ? accent : done ? ink : wire;
+    const fill = current ? accent : done ? ink : sheet;
+    const text = done ? "#fff" : "#4a5570";
     const x = X0 + g.layer * COL + COL / 2, y0 = Y0 + g.q0 * ROW;
-    let gs = `<g class="gate" data-k="${k}"><title>${g.name} — click to run up to here</title>`;
+    let gs = `<g class="gate" data-k="${k}" tabindex="0" role="button" aria-label="${g.name}, run up to here"><title>${g.name}</title>`;
     if (g.q1 >= 0) {
-      const y1 = Y0 + g.q1 * ROW, cx = g.name.startsWith("CX");
-      gs += `<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="${c}" stroke-width="2"/>` +
-            `<circle cx="${x}" cy="${y0}" r="5" fill="${c}"/>` +
-            (cx ? `<circle cx="${x}" cy="${y1}" r="11" fill="#0f1511" stroke="${c}" stroke-width="2"/>` +
-                  `<path d="M${x - 11} ${y1}h22M${x} ${y1 - 11}v22" stroke="${c}" stroke-width="2"/>`
-                : `<circle cx="${x}" cy="${y1}" r="5" fill="${c}"/>`);
+      const y1 = Y0 + g.q1 * ROW;
+      gs += `<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="${stroke}" stroke-width="2"/>` +
+            `<circle cx="${x}" cy="${y0}" r="6" fill="${stroke}"/>` +
+            (g.name.startsWith("CX")
+              ? `<circle cx="${x}" cy="${y1}" r="13" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` +
+                `<path d="M${x - 13} ${y1}h26M${x} ${y1 - 13}v26" stroke="${done ? "#fff" : stroke}" stroke-width="2"/>`
+              : `<circle cx="${x}" cy="${y1}" r="6" fill="${stroke}"/>`);
     } else {
       const label = g.name.replace(/\(\d+(, )?/, "(").replace("()", "");
-      const bw = Math.max(30, label.length * 8 + 12);
-      gs += `<rect x="${x - bw / 2}" y="${y0 - 15}" width="${bw}" height="30" rx="4"
-               fill="${current ? "#0d3024" : "#0f1511"}" stroke="${c}" stroke-width="${current ? 2 : 1}"/>` +
-            `<text x="${x}" y="${y0 + 4}" text-anchor="middle" font-size="12" fill="${done ? "#fff" : "#a4aea6"}">${label}</text>`;
+      const bw = Math.max(34, label.length * 8.5 + 14);
+      gs += `<rect x="${x - bw / 2}" y="${y0 - 17}" width="${bw}" height="34" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>` +
+            `<text x="${x}" y="${y0 + 5}" text-anchor="middle" font-family="Atkinson Hyperlegible, sans-serif" font-weight="700" font-size="14" fill="${text}">${label}</text>`;
     }
     s += gs + "</g>";
   });
   const svg = $("diagram");
   svg.setAttribute("width", w); svg.setAttribute("height", h);
   svg.innerHTML = s;
-  svg.querySelectorAll(".gate").forEach(el => el.onclick = () => go(+el.dataset.k + 1));
+  svg.querySelectorAll(".gate").forEach(el => {
+    el.onclick = () => go(+el.dataset.k + 1);
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); } };
+  });
 }
 
 function drawState() {
   const amps = trace.states[pos], nq = trace.qubits;
+  const f = v => { const r = Math.abs(v) < 5e-4 ? 0 : v; return (r < 0 ? "−" : "+") + Math.abs(r).toFixed(3); };
   let rows = "";
   amps.forEach(([re, im], i) => {
     const p = re * re + im * im;
@@ -181,13 +253,14 @@ function drawState() {
     let ph = Math.atan2(im, re) * 180 / Math.PI;
     if (Math.abs(ph) < 0.5) ph = 0;  // avoid "-0°"
     if (ph < -179.5) ph = 180;
-    const f = v => { const r = Math.abs(v) < 5e-4 ? 0 : v; return (r >= 0 ? "+" : "") + r.toFixed(3); };
-    rows += `<tr><td>|${basis}⟩</td><td>${f(re)} ${f(im)}i</td><td>${p.toFixed(3)}</td>
-      <td style="width:40%"><div class="bar" style="width:${p * 100}%"></div></td><td>${ph.toFixed(0)}°</td></tr>`;
+    const c = phaseColor(ph);
+    rows += `<tr><td class="ket">|${basis}⟩</td><td class="num">${f(re)} ${f(im)}<i>i</i></td><td class="num">${p.toFixed(3)}</td><td class="barcell"><div class="bar" style="width:${p * 100}%;background:${c}"></div></td>
+      <td class="num"><span class="swatch" style="background:${c}"></span>${ph.toFixed(0)}°</td></tr>`;
   });
-  $("state").innerHTML = `<table><tr><th>basis</th><th>amplitude</th><th>prob</th><th></th><th>phase</th></tr>${rows}</table>`;
+  $("state").innerHTML = `<table><thead><tr><th scope="col">Basis</th><th scope="col">Amplitude</th><th scope="col" colspan="2">Probability</th><th scope="col">Phase</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+$("src").value = EXAMPLES.demo;
 load();
 </script>
 </body>
