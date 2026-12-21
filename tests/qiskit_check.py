@@ -25,13 +25,12 @@ ROTATIONS = ["rx", "ry", "rz"]
 TWO_QUBIT = ["cx", "cz"]
 
 
-def random_circuit(rng, max_qubits, max_gates):
-    """Return (text for run_circuit, matching Qiskit circuit)."""
-    n = rng.randint(1, max_qubits)
+def random_circuit(rng, n, num_gates):
+    """Return (text for run_circuit, matching Qiskit circuit) on n qubits."""
     qc = QuantumCircuit(n)
     lines = [f"qubits {n}"]
     kinds = ONE_QUBIT + ROTATIONS + (TWO_QUBIT if n >= 2 else [])
-    for _ in range(rng.randint(1, max_gates)):
+    for _ in range(num_gates):
         op = rng.choice(kinds)
         if op in TWO_QUBIT:
             a, b = rng.sample(range(n), 2)
@@ -79,7 +78,8 @@ def main():
         sys.exit(f"{args.exe} not found: build it first with `make`")
 
     rng = random.Random(args.seed)
-    circuits = [random_circuit(rng, args.max_qubits, args.max_gates) for _ in range(args.circuits)]
+    circuits = [random_circuit(rng, rng.randint(1, args.max_qubits), rng.randint(1, args.max_gates))
+                for _ in range(args.circuits)]
     qubug_states = run_qubug(exe, [text for text, _ in circuits])
     if len(qubug_states) != len(circuits):
         sys.exit(f"expected {len(circuits)} states from Qubug, got {len(qubug_states)}")

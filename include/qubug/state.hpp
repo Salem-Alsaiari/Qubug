@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <complex>
 #include <cstddef>
 #include <random>
@@ -7,7 +8,14 @@
 
 namespace qubug {
 
-using cplx = std::complex<double>;
+// Amplitude precision. Default double; build with -DQUBUG_FLOAT for single
+// precision (half the memory traffic, twice the SIMD width, ~1e-6 accuracy).
+#ifdef QUBUG_FLOAT
+using real = float;
+#else
+using real = double;
+#endif
+using cplx = std::complex<real>;
 
 // State of n qubits as 2^n complex amplitudes.
 // Qubit 0 is the least significant bit of the basis index (same as Qiskit),
@@ -36,6 +44,28 @@ public:
 
     // Any 2x2 unitary [[a, b], [c, d]] on qubit q
     void apply1(int q, cplx a, cplx b, cplx c, cplx d);
+
+    // Diagonal 2x2 unitary diag(d0, d1) on qubit q (cheaper than apply1)
+    void apply_diag(int q, cplx d0, cplx d1);
+
+    // Any 4x4 unitary (row-major) on qubits a and b. Rows and columns are
+    // indexed by 2 * (bit of a) + (bit of b), so CX(a, b) swaps rows 2 and 3.
+    void apply2(int a, int b, const std::array<cplx, 16>& m);
+
+    // One fused operation for apply_ops: a 2x2 on qubit a (M1, in m[0..3]),
+    // a 4x4 on qubits a, b (M2, same layout as apply2), or CX/CZ(a, b).
+    // M3: an 8x8 on qubits a, b, c, where bit 0 / 1 / 2 of a row or column
+    // index is the bit of a / b / c.
+    struct Op {
+        enum Kind { M1, M2, CX, CZ, M3 } kind;
+        int a, b = -1, c = -1;
+        std::array<cplx, 64> m{};
+    };
+
+    // Apply ops in order, faster than one by one: consecutive ops are grouped
+    // and each group runs on cache-sized pieces of the state, so the state
+    // goes through main memory once per group instead of once per op.
+    void apply_ops(const std::vector<Op>& ops);
 
     // |amplitude|^2 for every basis state
     std::vector<double> probabilities() const;
