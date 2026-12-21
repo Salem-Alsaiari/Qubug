@@ -1,0 +1,21 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install qiskit numpy
+      - run: make -j4
+      - run: make test
+      - run: make qiskit-check
+      - run: make qiskit-check ARGS="--circuits 100 --max-qubits 22 --max-gates 300"
+      - run: make build/bin/run_circuit_f32
+      - run: make qiskit-check ARGS="--exe build/bin/run_circuit_f32 --tol 1e-4"
