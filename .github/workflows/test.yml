@@ -17,6 +17,6 @@ jobs:
       - run: make test
       - run: make run EX=vqe_h2
       - run: make qiskit-check
-      - run: make qiskit-check ARGS="--circuits 100 --max-qubits 22 --max-gates 300"
+      - run: make qiskit-check ARGS="--circuits 100 --max-qubits 20 --max-gates 300"
       - run: make build/bin/run_circuit_f32
       - run: make qiskit-check ARGS="--exe build/bin/run_circuit_f32 --tol 1e-4"

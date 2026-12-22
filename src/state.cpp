@@ -590,6 +590,34 @@ int State::measure(int q, std::mt19937_64& rng) {
     return result;
 }
 
+std::map<std::string, int> State::sample(int shots, std::mt19937_64& rng) const {
+    if (shots < 0) throw std::invalid_argument("shots can't be negative");
+    double total = 0;  // 1 up to rounding
+    for (const cplx& a : amp_) total += std::norm(a);
+
+    // Lay the probabilities end to end on a line and throw `shots` darts at it.
+    // With the darts sorted, one walk along the line finds where each landed.
+    std::uniform_real_distribution<double> dart(0, total);
+    std::vector<double> darts(shots);
+    for (double& d : darts) d = std::min(dart(rng), std::nextafter(total, 0.0));
+    std::sort(darts.begin(), darts.end());
+
+    std::map<std::string, int> counts;
+    double end = 0;
+    std::size_t next = 0;
+    for (std::size_t i = 0; i < amp_.size() && next < darts.size(); ++i) {
+        end += std::norm(amp_[i]);
+        const std::size_t first = next;
+        while (next < darts.size() && darts[next] < end) ++next;
+        if (next == first) continue;
+        std::string bits(n_, '0');
+        for (int q = 0; q < n_; ++q)
+            if (i >> q & 1) bits[n_ - 1 - q] = '1';
+        counts[bits] = static_cast<int>(next - first);
+    }
+    return counts;
+}
+
 double State::expectation(const std::string& pauli) const {
     if ((int)pauli.size() != n_)
         throw std::invalid_argument("Pauli string length must equal num_qubits");
