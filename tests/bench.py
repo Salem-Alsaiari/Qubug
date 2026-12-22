@@ -15,9 +15,11 @@ Circuits (all simulators get the same gates):
               on random disjoint pairs
 
 How each is timed:
-  Qubug and Aer: only the simulation (Aer's own time_taken), no Python.
-  qsim: wall time of simulate() from Python, so it includes converting the
-  circuit and returning the state; that overhead shows at small sizes.
+  Each simulator's own timer: allocating the state, fusing gates and
+  simulating, without Python or circuit conversion. Qubug: timed inside
+  build/bin/bench. Aer: its time_taken. qsim: the init + fuse + simu times it
+  prints with verbosity=2 (simulate()'s wall time would add Cirq conversion
+  and copying the state back to numpy, which Aer and Qubug don't pay).
   qsim only works in single precision (complex64), so 'x qsim' compares it
   with Qubug f32; 'x Aer' compares double with double.
 
@@ -32,11 +34,14 @@ Run with: make bench ARGS="..."     (needs: pip install -r requirements.txt)
 """
 
 import argparse
+import ctypes
 import os
 import platform
 import random
+import re
 import subprocess
 import sys
+import tempfile
 import time
 
 from qiskit_check import ONE_QUBIT, ROOT, ROTATIONS, TWO_QUBIT, random_circuit
@@ -100,11 +105,25 @@ def time_aer(sim, qc, repeats):
 
 
 def time_qsim(sim, circuit, repeats):
+    """qsim's own init + fuse + simu times, read from what its C++ code prints."""
+    libc = ctypes.CDLL("ucrtbase" if os.name == "nt" else None)
     best = float("inf")
     for _ in range(repeats):
-        t0 = time.perf_counter()
-        sim.simulate(circuit)
-        best = min(best, time.perf_counter() - t0)
+        with tempfile.TemporaryFile() as f:
+            sys.stdout.flush()
+            saved = os.dup(1)
+            os.dup2(f.fileno(), 1)  # qsim prints to the stdout file descriptor, through C's buffer
+            try:
+                sim.simulate(circuit)
+            finally:
+                libc.fflush(None)
+                os.dup2(saved, 1)
+                os.close(saved)
+            f.seek(0)
+            times = re.findall(r"(init|fuse|simu) time is ([0-9.e+-]+) seconds", f.read().decode())
+        if len(times) != 3:
+            raise RuntimeError(f"couldn't read qsim's timings: {times}")
+        best = min(best, sum(float(t) for _, t in times))
     return best
 
 
@@ -150,7 +169,7 @@ def main():
         import qsimcirq
         from qiskit_aer import AerSimulator
         aer = {1: AerSimulator(method="statevector", max_parallel_threads=1), threads: AerSimulator(method="statevector")}
-        qsim = {t: qsimcirq.QSimSimulator(qsimcirq.QSimOptions(max_fused_gate_size=3, cpu_threads=t, verbosity=0))
+        qsim = {t: qsimcirq.QSimSimulator(qsimcirq.QSimOptions(max_fused_gate_size=3, cpu_threads=t, verbosity=2))
                 for t in (1, threads)}
 
     # columns: (key, header, width); each row is a dict keyed the same way
