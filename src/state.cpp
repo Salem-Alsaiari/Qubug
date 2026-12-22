@@ -1,8 +1,12 @@
 #include "qubug/state.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <stdexcept>
+#include <thread>
+
+#include <omp.h>
 
 #ifdef __AVX2__
 #include <immintrin.h>
@@ -56,6 +60,30 @@ void for_each(std::size_t count, F f) {
 }
 
 auto for_each_k = [](std::size_t count, auto f) { for_each(count, f); };
+
+inline void spin_pause() {
+#if defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_pause();
+#endif
+}
+
+// Barrier for threads already inside one parallel region. Spinning costs ~1 us
+// at 16 threads, where an OpenMP barrier costs ~85 us with MinGW on Windows.
+struct SpinBarrier {
+    std::atomic<int> count{0}, generation{0};
+    void wait(int threads) {
+        const int g = generation.load(std::memory_order_acquire);
+        if (count.fetch_add(1, std::memory_order_acq_rel) == threads - 1) {  // last one in releases the rest
+            count.store(0, std::memory_order_relaxed);
+            generation.fetch_add(1, std::memory_order_release);
+            return;
+        }
+        for (int spins = 0; generation.load(std::memory_order_acquire) == g; ++spins) {
+            spin_pause();  // lets the other hyperthread on this core run
+            if (spins > (1 << 4)) std::this_thread::yield();  // a worker that lost its core gets it back sooner (Windows)
+        }
+    }
+};
 
 // Plain loop, for kernels run on one chunk inside a parallel region
 auto sequential = [](std::size_t count, auto f) {
@@ -431,8 +459,8 @@ void State::apply_ops(const std::vector<Op>& ops) {
         return;
     }
     if (n_ < GATHER_MIN_QUBITS) {
-        // at least 32 chunks, so every core has work
-        const std::size_t chunk = std::size_t(1) << std::min(CHUNK_QUBITS, n_ - 5);
+        // 16 chunks, one per thread on a 16-thread CPU (tuned with make bench)
+        const std::size_t chunk = std::size_t(1) << std::min(CHUNK_QUBITS, n_ - 4);
         const std::ptrdiff_t chunks = std::ptrdiff_t(amp_.size() / chunk);
         auto mask = [](const Op& op) {
             return (std::size_t(1) << op.a) | (op.b < 0 ? 0 : std::size_t(1) << op.b) | (op.c < 0 ? 0 : std::size_t(1) << op.c);
@@ -442,30 +470,47 @@ void State::apply_ops(const std::vector<Op>& ops) {
         // that touch a high qubit, applied after the batch over the whole state.
         // A low op may join the batch ahead of waiting ops only if it shares no
         // qubit with them (then they commute); otherwise everything is flushed.
-        std::vector<const Op*> batch, waiting;
-        std::size_t waiting_mask = 0;
-        auto flush = [&] {
-            if (!batch.empty()) {
-#pragma omp parallel for schedule(static)
-                for (std::ptrdiff_t c = 0; c < chunks; ++c)
-                    for (const Op* op : batch) kernel_op(amp + c * chunk, chunk, *op, sequential);
-            }
-            for (const Op* op : waiting) kernel_op(amp, amp_.size(), *op, for_each_k);
-            batch.clear();
-            waiting.clear();
-            waiting_mask = 0;
+        struct Flush {
+            std::vector<const Op*> batch, waiting;
         };
+        std::vector<Flush> plan(1);
+        std::size_t waiting_mask = 0;
         for (const Op& op : ops) {
             const std::size_t m = mask(op);
             if (m >= chunk) {
-                waiting.push_back(&op);
+                plan.back().waiting.push_back(&op);
                 waiting_mask |= m;
                 continue;
             }
-            if (m & waiting_mask) flush();
-            batch.push_back(&op);
+            if (m & waiting_mask) {
+                plan.emplace_back();
+                waiting_mask = 0;
+            }
+            plan.back().batch.push_back(&op);
         }
-        flush();
+
+        // The whole plan runs in one parallel region, with spin barriers between
+        // steps: with MinGW's OpenMP on Windows an OpenMP barrier (also the one
+        // ending every parallel region) costs ~85 us at 16 threads, more than a
+        // whole op at these sizes, so threads used to make 16-20 qubits slower.
+        SpinBarrier barrier;
+        const int threads = int(std::min<std::ptrdiff_t>(omp_get_max_threads(), chunks));  // a thread per chunk at most
+#pragma omp parallel num_threads(threads)
+        {
+            const std::size_t nt = std::size_t(omp_get_num_threads()), id = std::size_t(omp_get_thread_num());
+            auto share = [&](std::size_t count, auto f) {  // this thread's part of [0, count), then wait
+                const std::size_t end = count * (id + 1) / nt;
+                for (std::size_t k = count * id / nt; k < end; ++k) f(k);
+                barrier.wait(int(nt));
+            };
+            for (const Flush& f : plan) {
+                if (!f.batch.empty())
+                    share(std::size_t(chunks), [&](std::size_t c) {
+                        for (const Op* op : f.batch) kernel_op(amp + c * chunk, chunk, *op, sequential);
+                    });
+                for (const Op* op : f.waiting) kernel_op(amp, amp_.size(), *op, share);
+            }
+        }
         return;
     }
     const int low = std::min(BUFFER_QUBITS - HIGH_MAX, n_ - HIGH_MAX - MIN_BLOCK_BITS);

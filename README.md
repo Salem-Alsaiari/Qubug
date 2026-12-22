@@ -3,6 +3,8 @@ Step-through debugger and C++ state-vector simulator for quantum circuits.
 
 Try the debugger in your browser: https://salem-alsaiari.github.io/Qubug/
 
+![Stepping through a 3-qubit circuit in the web debugger](docs/debugger.gif)
+
 - C++17 simulator: H, X, Y, Z, S, T, RX, RY, RZ, CX, CZ, measurement, Pauli expectations
 - Step forward and back one gate or one layer at a time
 - Terminal and browser debuggers
@@ -34,15 +36,27 @@ State s = c.run();   // Bell state
 | `make bench` | Time Qubug against Qiskit Aer and qsim (`ARGS="--depth 20"` for Google-style circuits; see `tests/bench.py` for options) |
 
 ## Speed
-Depth-20 random circuits (Google qsim's benchmark style), milliseconds, on a Ryzen 7 5825U (8 cores, 16 threads). Aer runs in double precision like Qubug; qsim only has single precision, so it's compared with Qubug's float build.
+Milliseconds, best of 5, on depth-20 random circuits (Google qsim's benchmark style: a random one-qubit gate on every qubit, then CX/CZ on random pairs, repeated).
 
-| Qubits | Qubug | Aer | Qubug f32 | qsim |
-|---|---|---|---|---|
-| 16 | 5.3 | 7.7 | 2.9 | 10.0 |
-| 20 | 31 | 86 | 14 | 24 |
-| 24 | 850 | 1,849 | 369 | 723 |
+| Qubits | Qubug | Aer | Qubug f32 | qsim | Qubug f32, 1 thread | qsim, 1 thread |
+|---|---|---|---|---|---|---|
+| 16 | **1.4** | 7.6 | **0.88** | 1.2 | **2.5** | 3.4 |
+| 18 | **6.1** | 18 | 3.0 | 4.0 | **9.9** | 15 |
+| 20 | **23** | 78 | 11 | **9.6** | **55** | 64 |
+| 22 | **174** | 396 | 82 | 86 | **288** | 295 |
+| 24 | **749** | 1,746 | **348** | 565 | **1,203** | 1,388 |
 
-All cores. On one thread, Qubug is 4–6.5x faster than Aer and Qubug f32 is 1.2–2.6x faster than qsim. Rerun with `make bench ARGS="--depth 20"`.
+- Qubug is 2–5x faster than Aer on all cores and 4–6.5x on one thread (both double precision).
+- qsim only has single precision, so it's compared with Qubug's float build. Qubug f32 is faster on one thread at every size, and on all cores at 16 and 24 qubits. At 18–22 qubits on all cores the two are about even (each won a run at 18). One-thread times repeat within about 20%; all-cores times can vary by up to 50% between runs, so treat small gaps as ties.
+- Each simulator is timed by its own clock, which covers allocating the state, fusing gates and simulating, without Python. Qubug times itself inside `build/bin/bench`, Aer reports `time_taken`, and qsim prints its init, fuse and simu times.
+- Settings: Aer statevector with default fusion; qsim with `max_fused_gate_size=3`; all cores = 16 threads.
+- Setup: Ryzen 7 5825U (8 cores, 16 threads), Windows 11, g++ 16.2 (MSYS2), Qiskit 2.6.3, Aer 0.18.4, qsimcirq 0.22.1, Cirq 1.8.0.
+
+To reproduce (seed 2026 is the default):
+```sh
+pip install -r requirements.txt
+make bench ARGS="--depth 20 --min-qubits 16 --max-qubits 24 --step 2 --repeats 5"
+```
 
 Qubit 0 is the lowest bit of the basis index, same as Qiskit.
 
