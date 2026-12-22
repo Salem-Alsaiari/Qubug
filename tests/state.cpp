@@ -98,6 +98,18 @@ int main() {
         }
         check(agree, "Bell measurements always agree, state stays normalized");
     }
+    {
+        std::mt19937_64 rng(42);
+        State s(3);  // qubit 0 always 1, qubit 1 is 1 a quarter of the time, qubit 2 always 0
+        s.x(0); s.ry(1, PI / 3);
+        auto counts = s.sample(100000, rng);
+        check(counts.size() == 2 && counts["001"] + counts["011"] == 100000,
+              "sample gives only possible results and counts every shot");
+        check(std::abs(counts["011"] - 25000) < 700,  // 5 standard deviations
+              "sample matches the probabilities");
+        check(near(s.probabilities()[3], 0.25), "sample doesn't collapse the state");
+        check(s.sample(0, rng).empty(), "0 shots gives no counts");
+    }
 
     std::printf("\n%s (%d failed)\n", failures ? "FAILED" : "ALL PASSED", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

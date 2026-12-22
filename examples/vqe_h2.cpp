@@ -1,11 +1,15 @@
 // VQE for the hydrogen molecule: finds the lowest energy of H2 at several bond
-// lengths and compares it with the exact answer. Exits with 1 if they disagree.
+// lengths and compares it with the exact answer. Then does it again the way real
+// hardware has to, estimating every energy from a limited number of measurements
+// (shots). Exits with 1 if the results are off.
 //
 // Two qubits, one per electron (one spin up, one spin down): 0 = the electron is
 // in the low (bonding) orbital, 1 = in the high (antibonding) one.
 // Energies are in hartree, distances in bohr unless named otherwise.
 #include <cmath>
 #include <cstdio>
+#include <map>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -146,6 +150,91 @@ Result vqe(const Hamiltonian& h, bool print = false) {
     return {energy(h, theta), theta, step};
 }
 
+// ---- The same with shots ----------------------------------------------------
+
+// Average of a Pauli string over the shots: a shot counts as -1 if an odd number
+// of the string's qubits came out 1, else +1.
+double average(const std::map<std::string, int>& counts, const std::string& pauli) {
+    double sum = 0, shots = 0;
+    for (const auto& [bits, count] : counts) {
+        int sign = 1;
+        for (std::size_t i = 0; i < bits.size(); ++i)
+            if (pauli[i] != 'I' && bits[i] == '1') sign = -sign;
+        sum += sign * count;
+        shots += count;
+    }
+    return sum / shots;
+}
+
+// Energy estimated from 2 * shots runs. One set of shots gives II, IZ, ZI and ZZ.
+// XX needs its own: H turns an X measurement into a Z one, which is all we can do.
+double measured_energy(const Hamiltonian& h, double theta, int shots, std::mt19937_64& rng) {
+    Circuit c = ansatz(theta);
+    const auto z = c.run().sample(shots, rng);
+    c << H(0) << H(1);
+    const auto x = c.run().sample(shots, rng);
+    double e = 0;
+    for (const Term& t : h.terms) e += t.weight * average(t.pauli == "XX" ? x : z, t.pauli);
+    return e;
+}
+
+// Exact for any shift if the energies are exact. With shots, a small shift divides
+// their noise by a small number and blows it up; 90 deg has the largest divisor, 2.
+double measured_slope(const Hamiltonian& h, double theta, double shift, int shots, std::mt19937_64& rng) {
+    return (measured_energy(h, theta + shift, shots, rng) - measured_energy(h, theta - shift, shots, rng)) /
+           (2 * std::sin(shift));
+}
+
+// Typical (root mean square) distance from `truth` over 200 tries
+template <class F>
+double typical_error(double truth, F estimate) {
+    double sum = 0;
+    for (int i = 0; i < 200; ++i) sum += std::pow(estimate() - truth, 2);
+    return std::sqrt(sum / 200);
+}
+
+bool with_shots(const Hamiltonian& h, const Result& best) {
+    const double degree = PI / 180;
+    std::mt19937_64 rng(2026);
+    bool ok = true;
+
+    std::puts("\n\nWith shots, H2 at 1.4 bohr (each energy takes two sets: one for the Z terms, one for XX)\n");
+    std::puts("Energy at each theta: one estimate from 1000 shots, then the typical error by shots");
+    std::puts("   theta      exact   estimate      100     1000    10000");
+    auto row = [&](double theta, const char* note) {
+        const double exact = energy(h, theta);
+        std::printf("  %+6.1f  %9.4f  %9.4f", theta / degree, exact, measured_energy(h, theta, 1000, rng));
+        double error[3];
+        int shots = 100;
+        for (double& e : error) {
+            e = typical_error(exact, [&] { return measured_energy(h, theta, shots, rng); });
+            std::printf("  %7.4f", e);
+            shots *= 10;
+        }
+        std::printf("%s\n", note);
+        ok &= error[0] > 7 * error[2] && error[0] < 13 * error[2];  // 100x the shots, 10x closer
+    };
+    for (int d = -180; d <= 180; d += 30) row(d * degree, d == 0 ? "  Hartree-Fock" : "");
+    row(best.theta, "  lowest energy");
+
+    const double slope = (energy(h, PI / 2) - energy(h, -PI / 2)) / 2;
+    std::printf("\nSlope at theta = 0 (exact %.4f) and VQE, 1000 shots, by shift\n", slope);
+    std::puts("     shift  typical slope error  VQE energy above exact (average of 200)");
+    double miss = 0;
+    for (double shift : {0.001, 0.01, 0.1, 1.0, PI / 2}) {
+        const double error = typical_error(slope, [&] { return measured_slope(h, 0, shift, 1000, rng); });
+        miss = 0;
+        for (int i = 0; i < 200; ++i) {
+            double theta = 0;
+            for (int step = 0; step < 30; ++step) theta -= measured_slope(h, theta, shift, 1000, rng);
+            miss += (energy(h, theta) - h.exact) / 200;
+        }
+        std::printf("  %6.2f deg  %19.4f  %22.5f\n", shift / degree, error, miss);
+    }
+    std::puts("Chemists aim for 0.0016 hartree (\"chemical accuracy\").");
+    return ok && miss < 0.0016;  // the 90 deg shift gets there
+}
+
 int main() {
     bool ok = true;
 
@@ -170,7 +259,8 @@ int main() {
         ok &= error < 1e-6;
         if (v.energy < best) best = v.energy, best_length = length;
     }
-    std::printf("\nLowest energy: %.4f at %.3f angstrom\n%s\n", best, best_length,
-                ok ? "PASS: matches the exact and textbook energies" : "FAIL: energies don't match");
+    std::printf("\nLowest energy: %.4f at %.3f angstrom\n", best, best_length);
+    ok &= with_shots(h, r);
+    std::puts(ok ? "\nPASS: matches the exact and textbook energies" : "\nFAIL: energies don't match");
     return ok ? 0 : 1;
 }

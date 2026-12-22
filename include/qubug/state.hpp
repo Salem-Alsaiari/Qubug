@@ -2,6 +2,7 @@
 #include <array>
 #include <complex>
 #include <cstddef>
+#include <map>
 #include <random>
 #include <string>
 #include <vector>
@@ -72,6 +73,11 @@ public:
 
     // Measure qubit q: returns 0 or 1 and collapses the state
     int measure(int q, std::mt19937_64& rng);
+
+    // Measure all qubits `shots` times, each on a fresh copy of the state (this
+    // one doesn't collapse). Returns how often each result came up, e.g.
+    // {"00": 507, "11": 493}. Rightmost character is qubit 0 (Qiskit order).
+    std::map<std::string, int> sample(int shots, std::mt19937_64& rng) const;
 
     // <psi|P|psi> for a Pauli string like "ZZI".
     // Rightmost character acts on qubit 0 (Qiskit order).
