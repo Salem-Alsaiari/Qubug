@@ -31,6 +31,7 @@ State s = c.run();   // Bell state
 | Command | What it does |
 |---|---|
 | `make run EX=bell` | Run an example from `examples/` |
+| `make run EX=vqe_h2` | Find the ground-state energy of H₂ with VQE and compare it with the exact answer |
 | `make run EX=debug` | Terminal debugger (edit `build_circuit()` in `examples/debug.cpp`) |
 | `make qiskit-check` | Compare against Qiskit (`pip install -r requirements.txt` first) |
 | `make bench` | Time Qubug against Qiskit Aer and qsim (`ARGS="--depth 20"` for Google-style circuits; see `tests/bench.py` for options) |
