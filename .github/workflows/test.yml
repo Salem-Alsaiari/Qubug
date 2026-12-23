@@ -12,11 +12,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install qiskit numpy
+      - run: pip install qiskit qiskit-aer numpy
       - run: make -j4
       - run: make test
       - run: make run EX=vqe_h2
       - run: make qiskit-check
       - run: make qiskit-check ARGS="--circuits 100 --max-qubits 20 --max-gates 300"
+      - run: make qiskit-check ARGS="--circuits 1 --min-qubits 21 --max-qubits 21 --max-gates 300"
+      - run: make qiskit-check ARGS="--circuits 200 --noise 0.02"
       - run: make build/bin/run_circuit_f32
       - run: make qiskit-check ARGS="--exe build/bin/run_circuit_f32 --tol 1e-4"

@@ -289,4 +289,58 @@ State Circuit::run() const {
     return s;
 }
 
+namespace {
+
+struct Error {
+    std::size_t gate;  // happens right after this gate
+    int paulis;        // 0..3 = I, X, Y, Z on q0, plus 4 * the same for q1
+};
+
+std::vector<Error> draw_errors(const std::vector<Gate>& gates, double p, std::mt19937_64& rng) {
+    if (!(p >= 0 && p <= 1)) throw std::invalid_argument("error probability must be 0..1");
+    std::uniform_real_distribution<double> chance(0, 1);
+    std::vector<Error> errors;
+    for (std::size_t i = 0; i < gates.size(); ++i)
+        if (chance(rng) < p) errors.push_back({i, std::uniform_int_distribution<int>(1, gates[i].q1 < 0 ? 3 : 15)(rng)});
+    return errors;
+}
+
+Circuit with_errors(const Circuit& c, const std::vector<Error>& errors) {
+    Circuit out(c.num_qubits());
+    std::size_t next = 0;
+    auto pauli = [&](int which, int q) {
+        if (which) out << (which == 1 ? X(q) : which == 2 ? Y(q) : Z(q));
+    };
+    for (std::size_t i = 0; i < c.gates().size(); ++i) {
+        const Gate& g = c.gates()[i];
+        out << g;
+        if (next == errors.size() || errors[next].gate != i) continue;
+        pauli(errors[next].paulis & 3, g.q0);
+        pauli(errors[next].paulis >> 2, g.q1);
+        ++next;
+    }
+    return out;
+}
+
+}  // namespace
+
+Circuit Circuit::noisy(double p, std::mt19937_64& rng) const {
+    return with_errors(*this, draw_errors(gates_, p, rng));
+}
+
+std::map<std::string, int> Circuit::sample(int shots, double p, std::mt19937_64& rng) const {
+    if (shots < 0) throw std::invalid_argument("shots can't be negative");
+    if (p == 0) return run().sample(shots, rng);
+    std::map<std::string, int> counts;
+    int clean = 0;  // shots without any error all share one run
+    for (int i = 0; i < shots; ++i) {
+        const std::vector<Error> errors = draw_errors(gates_, p, rng);
+        if (errors.empty()) ++clean;
+        else ++counts[with_errors(*this, errors).run().sample(1, rng).begin()->first];
+    }
+    if (clean)
+        for (const auto& [bits, count] : run().sample(clean, rng)) counts[bits] += count;
+    return counts;
+}
+
 }  // namespace qubug

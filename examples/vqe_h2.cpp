@@ -1,7 +1,7 @@
 // VQE for the hydrogen molecule: finds the lowest energy of H2 at several bond
 // lengths and compares it with the exact answer. Then does it again the way real
 // hardware has to, estimating every energy from a limited number of measurements
-// (shots). Exits with 1 if the results are off.
+// (shots), and with gates that sometimes go wrong. Exits with 1 if the results are off.
 //
 // Two qubits, one per electron (one spin up, one spin down): 0 = the electron is
 // in the low (bonding) orbital, 1 = in the high (antibonding) one.
@@ -168,11 +168,12 @@ double average(const std::map<std::string, int>& counts, const std::string& paul
 
 // Energy estimated from 2 * shots runs. One set of shots gives II, IZ, ZI and ZZ.
 // XX needs its own: H turns an X measurement into a Z one, which is all we can do.
-double measured_energy(const Hamiltonian& h, double theta, int shots, std::mt19937_64& rng) {
+// `noise` is the chance of an error after each gate.
+double measured_energy(const Hamiltonian& h, double theta, int shots, std::mt19937_64& rng, double noise = 0) {
     Circuit c = ansatz(theta);
-    const auto z = c.run().sample(shots, rng);
+    const auto z = c.sample(shots, noise, rng);
     c << H(0) << H(1);
-    const auto x = c.run().sample(shots, rng);
+    const auto x = c.sample(shots, noise, rng);
     double e = 0;
     for (const Term& t : h.terms) e += t.weight * average(t.pauli == "XX" ? x : z, t.pauli);
     return e;
@@ -180,8 +181,9 @@ double measured_energy(const Hamiltonian& h, double theta, int shots, std::mt199
 
 // Exact for any shift if the energies are exact. With shots, a small shift divides
 // their noise by a small number and blows it up; 90 deg has the largest divisor, 2.
-double measured_slope(const Hamiltonian& h, double theta, double shift, int shots, std::mt19937_64& rng) {
-    return (measured_energy(h, theta + shift, shots, rng) - measured_energy(h, theta - shift, shots, rng)) /
+double measured_slope(const Hamiltonian& h, double theta, double shift, int shots, std::mt19937_64& rng,
+                      double noise = 0) {
+    return (measured_energy(h, theta + shift, shots, rng, noise) - measured_energy(h, theta - shift, shots, rng, noise)) /
            (2 * std::sin(shift));
 }
 
@@ -235,6 +237,41 @@ bool with_shots(const Hamiltonian& h, const Result& best) {
     return ok && miss < 0.0016;  // the 90 deg shift gets there
 }
 
+// More shots average out shot noise, but not gate errors: those push every
+// reading the same way, up.
+bool with_gate_noise(const Hamiltonian& h, const Result& best) {
+    std::mt19937_64 rng(2026);
+    double error[3], miss = 0;
+    std::puts("\n\nWith gate errors too, H2 at 1.4 bohr\n");
+    std::puts("            reading at the best theta     typical error by shots    VQE, 1000 shots (average of 100)");
+    std::puts("gate error            (exact -1.1373)      100     1000    10000    theta  exact energy there");
+    for (double noise : {0.0, 0.001, 0.01, 0.05}) {
+        double reading = 0;
+        int shots = 100;
+        for (double& e : error) {
+            reading = 0;
+            e = typical_error(best.energy, [&] {
+                const double m = measured_energy(h, best.theta, shots, rng, noise);
+                reading += m / 200;
+                return m;
+            });
+            shots *= 10;
+        }
+        double angle = 0;
+        miss = 0;
+        for (int i = 0; i < 100; ++i) {
+            double theta = 0;
+            for (int step = 0; step < 30; ++step) theta -= measured_slope(h, theta, PI / 2, 1000, rng, noise);
+            angle += theta / 100;
+            miss += (energy(h, theta) - h.exact) / 100;
+        }
+        std::printf("%9.1f%%  %25.4f  %7.4f  %7.4f  %7.4f  %+6.1f  %18.4f\n", noise * 100, reading, error[0], error[1],
+                    error[2], angle * 180 / PI, h.exact + miss);
+    }
+    // at 5% the readings stay far off, yet VQE still finds a good theta
+    return error[2] > 0.05 && miss < 0.0016;
+}
+
 int main() {
     bool ok = true;
 
@@ -261,6 +298,7 @@ int main() {
     }
     std::printf("\nLowest energy: %.4f at %.3f angstrom\n", best, best_length);
     ok &= with_shots(h, r);
+    ok &= with_gate_noise(h, r);
     std::puts(ok ? "\nPASS: matches the exact and textbook energies" : "\nFAIL: energies don't match");
     return ok ? 0 : 1;
 }

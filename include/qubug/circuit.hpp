@@ -1,5 +1,7 @@
 #pragma once
 #include <cstddef>
+#include <map>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -53,6 +55,14 @@ public:
 
     // Start from |0...0> and apply every gate
     State run() const;
+
+    // Gate noise: a copy where each gate, with probability p, is followed by a
+    // random error on its qubits (X, Y or Z; for two-qubit gates one of the 15
+    // pairs like XI or ZY). This is Qiskit's depolarizing noise.
+    Circuit noisy(double p, std::mt19937_64& rng) const;
+
+    // Counts like State::sample, but every shot runs its own noisy copy
+    std::map<std::string, int> sample(int shots, double p, std::mt19937_64& rng) const;
 
 private:
     int n_;
