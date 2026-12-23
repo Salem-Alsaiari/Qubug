@@ -7,7 +7,7 @@ Try the debugger in your browser: https://salem-alsaiari.github.io/Qubug/
 
 - C++17 simulator: H, X, Y, Z, S, T, RX, RY, RZ, CX, CZ, measurement, shots, gate noise, Pauli expectations
 - Step forward and back one gate or one layer at a time
-- Terminal and browser debuggers
+- Terminal and browser debuggers; the browser one includes Grover's search
 - Checked against Qiskit on random circuits, and against Aer with gate noise
 
 ## Build
@@ -39,6 +39,17 @@ c.sample(1000, 0.01, rng);  // same, with a 1% chance of an error after each gat
 | `make run EX=debug` | Terminal debugger (edit `build_circuit()` in `examples/debug.cpp`) |
 | `make qiskit-check` | Compare against Qiskit (`pip install -r requirements.txt` first) |
 | `make bench` | Time Qubug against Qiskit Aer and qsim (`ARGS="--depth 20"` for Google-style circuits; see `tests/bench.py` for options) |
+
+## H₂ ground-state energy with noisy gates
+Energy in hartree at the best angle; the exact answer is −1.1373. Zero-noise extrapolation measures at 1x, 3x and 5x the gate errors and follows the trend back to zero.
+
+| Gate error | As read | Extrapolated (line) | Extrapolated (parabola) |
+|---|---|---|---|
+| 0.1% | −1.1353 | −1.1372 | −1.1371 |
+| 1% | −1.1172 | −1.1366 | −1.1374 |
+| 5% | −1.0394 | −1.1199 | −1.1342 |
+
+Averages of 200 tries, 10,000 shots per reading. Extrapolating also amplifies shot noise: at 1% a single try is typically off by 0.005 with the line, down from 0.020, but at 0.1% it does slightly worse than no correction. Rerun with `make run EX=vqe_h2`.
 
 ## Speed
 Milliseconds, best of 5, on depth-20 random circuits (Google qsim's benchmark style: a random one-qubit gate on every qubit, then CX/CZ on random pairs, repeated).

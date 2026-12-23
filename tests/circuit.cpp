@@ -55,6 +55,12 @@ int main() {
     }
     {
         Circuit c(2);
+        c << H(0) << H(0);
+        c.barrier() << H(1);
+        check(c.layer_of(2) == 2 && c.depth() == 3, "barrier stops gates sliding back");
+    }
+    {
+        Circuit c(2);
         bool threw_range = false, threw_same = false;
         try { c << H(5); } catch (const std::out_of_range&) { threw_range = true; }
         try { c << CX(1, 1); } catch (const std::invalid_argument&) { threw_same = true; }

@@ -33,6 +33,11 @@
     background: var(--paper); color: var(--ink); font: 15px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
   .hint { margin: 8px 0 16px; font-size: 13px; color: var(--ink-soft); }
   .examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .grover { margin: 0 0 16px; padding: 12px; border: 1px solid var(--rule); border-radius: 6px; display: grid; gap: 10px; }
+  .grover[hidden] { display: none; }
+  .grover p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+  .grover label { display: flex; justify-content: space-between; align-items: center; margin: 0; }
+  select { font: 15px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; }
   #error { margin: 12px 0 0; color: var(--err); font-size: 14px; }
   #error:empty { display: none; }
 
@@ -50,6 +55,12 @@
   .gate { cursor: pointer; }
   .gate:focus-visible { outline: none; }
   .gate:focus-visible rect, .gate:focus-visible circle { stroke: var(--accent); stroke-width: 3; }
+
+  .stages { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .stages:empty { display: none; }
+  .stages [aria-current] { background: var(--accent-wash); border-color: var(--accent); }
+  #note { margin: 0 0 12px; min-height: 3em; font-size: 15px; color: var(--ink-soft); max-width: 75ch; }
+  .stages:empty + #note { display: none; }
 
   .transport { display: grid; grid-template-columns: auto 1fr auto; gap: 12px 16px; align-items: center; margin-top: 16px;
     padding-top: 16px; border-top: 1px solid var(--rule); }
@@ -97,10 +108,17 @@
         <li><button data-example="bell">Bell pair</button></li>
         <li><button data-example="ghz">GHZ</button></li>
         <li><button data-example="kick">Phase kickback</button></li>
+        <li><button data-example="grover">Grover's search</button></li>
       </ul>
+      <div class="grover" id="grover" hidden>
+        <p>Finds one marked item in a list by making its probability grow each round. 4 items need 1 round and 8 need 2; more overshoots.</p>
+        <label>List size <select id="g-size"><option value="2">4 items</option><option value="3" selected>8 items</option></select></label>
+        <label>Item to find <select id="g-find"></select></label>
+        <label>Rounds <select id="g-rounds"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      </div>
       <label for="src">Gates, one per line</label>
       <textarea id="src" spellcheck="false"></textarea>
-      <p class="hint">One-qubit: h x y z s t <i>q</i><br>Rotations: rx ry rz <i>q angle</i><br>Two-qubit: cx cz <i>control target</i><br>Up to 10 qubits.</p>
+      <p class="hint">One-qubit: h x y z s t <i>q</i><br>Rotations: rx ry rz <i>q angle</i><br>Two-qubit: cx cz <i>control target</i><br># <i>name: note</i> starts a named stage<br>Up to 10 qubits.</p>
       <button class="primary" id="run">Load circuit</button>
       <p id="error" role="alert"></p>
     </section>
@@ -108,6 +126,8 @@
     <div class="stack">
       <section class="panel" aria-labelledby="score-h">
         <h2 id="score-h">Steps</h2>
+        <div class="stages" id="stages" role="group" aria-label="Stages. Select one to run to its end."></div>
+        <p id="note" aria-live="polite"></p>
         <div class="score"><svg id="diagram" role="group" aria-label="Circuit diagram. Select a gate to run up to it."></svg></div>
         <div class="transport">
           <div class="buttons">
@@ -139,16 +159,65 @@ const EXAMPLES = {
   ghz: "qubits 3\nh 0\ncx 0 1\ncx 1 2",
   kick: "qubits 2\nx 1\nh 0\nh 1\ncx 0 1\nh 0",
 };
-let trace = null, pos = 0;
+let trace = null, pos = 0, stages = [];
+
+// Grover's search as circuit text. Only the text knows it's Grover: the
+// simulator and the views treat it like any other circuit.
+function groverText(n, find, rounds) {
+  const each = f => [...Array(n).keys()].map(f).join("\n");
+  const ket = "|" + find.toString(2).padStart(n, "0") + "⟩";
+  const t = "0.785398163397448";  // 45 degrees
+  // Flips the sign of |11> or |111>. The second is built from two-qubit gates;
+  // its phases cancel out, so nothing else changes, not even the global phase.
+  const flipAllOnes = n === 2 ? "cz 0 1" :
+    `cx 1 2\nrz 2 -${t}\ncx 0 2\nt 2\ncx 1 2\nrz 2 -${t}\ncx 0 2\nrz 2 ${t}\nrz 1 ${t}\ncx 0 1\nrz 1 -${t}\ncx 0 1\nrz 0 ${t}`;
+  const zeros = [...Array(n).keys()].filter(q => !(find >> q & 1)).map(q => `x ${q}\n`).join("");
+  // rx(180 deg) is X times -i. Twice gives -1, which keeps the amplitudes positive.
+  const flip = each(q => q ? `x ${q}` : "rx 0 3.141592653589793");
+  let s = `qubits ${n}\n# Spread: every item is equally likely.\n${each(q => `h ${q}`)}\n`;
+  for (let r = 1; r <= rounds; r++)
+    s += `# Mark ${r}: flips the sign of ${ket}. Its colour changes, but no probability does.\n${zeros}${flipAllOnes}\n${zeros}` +
+         `# Amplify ${r}: mirrors every amplitude about the average. ${ket} is on the far side of it, so its size changes the most.\n` +
+         `${each(q => `h ${q}`)}\n${flip}\n${flipAllOnes}\n${flip}\n${each(q => `h ${q}`)}\n`;
+  return s.trimEnd();
+}
+
+function loadGrover() {
+  const n = +$("g-size").value, old = $("g-find").value;
+  $("g-find").innerHTML = [...Array(2 ** n).keys()].map(i => `<option value="${i}">|${i.toString(2).padStart(n, "0")}⟩</option>`).join("");
+  $("g-find").value = old !== "" && old < 2 ** n ? old : 2 ** n - 3;
+  $("src").value = groverText(n, +$("g-find").value, +$("g-rounds").value);
+  load();
+}
+
+// "# name: note" lines name the stage that follows. The simulator gets a barrier
+// there, so each stage's gates stay together in step order.
+function splitStages(text) {
+  const found = [];
+  let gates = 0;
+  const code = text.split("\n").map(line => {
+    const m = line.match(/^\s*#\s*([^:]*):?\s*(.*)$/);
+    if (!m) {
+      gates += (line.match(/(^|\s)[a-z]/gi) ?? []).length - /^\s*qubits\b/.test(line);
+      return line;
+    }
+    found.push({ name: m[1].trim(), note: m[2].trim(), start: gates });
+    return gates ? "barrier" : "";
+  }).join("\n");
+  found.forEach((s, i) => s.end = found[i + 1]?.start ?? gates);
+  return { code, found };
+}
 
 // The C++ simulator, compiled to WebAssembly (make wasm)
 const qubug = createQubug().then(m => m.cwrap("qubug_trace", "string", ["string"]));
 
 async function load() {
-  const result = JSON.parse((await qubug)($("src").value));
+  const { code, found } = splitStages($("src").value);
+  const result = JSON.parse((await qubug)(code));
   $("error").textContent = result.error ? `Can't load this circuit: ${result.error}. Fix that line and load again.` : "";
   if (result.error) return;
   trace = result;
+  stages = found;
   $("scrub").max = trace.steps.length;
   go(0);
 }
@@ -176,10 +245,18 @@ for (const k in move) $(k).onclick = move[k];
 $("run").onclick = load;
 $("scrub").oninput = e => go(+e.target.value);
 document.querySelectorAll("[data-example]").forEach(b =>
-  b.onclick = () => { $("src").value = EXAMPLES[b.dataset.example]; load(); });
+  b.onclick = () => {
+    const grover = b.dataset.example === "grover";
+    $("grover").hidden = !grover;
+    if (grover) return loadGrover();
+    $("src").value = EXAMPLES[b.dataset.example];
+    load();
+  });
+$("g-find").onchange = $("g-rounds").onchange = loadGrover;
+$("g-size").onchange = () => { $("g-rounds").value = $("g-size").value - 1; loadGrover(); };  // best number of rounds
 
 document.addEventListener("keydown", e => {
-  if (e.target.matches("textarea, input")) return;
+  if (e.target.matches("textarea, input, select")) return;
   const k = { ArrowRight: "next", ArrowLeft: "back", Home: "reset", End: "end" }[e.key];
   if (k) { e.preventDefault(); move[k](e); }
 });
@@ -191,8 +268,21 @@ function render() {
   $("scrub").value = pos;
   const last = pos ? trace.steps[pos - 1] : null;
   $("status").innerHTML = `Step <strong>${pos}</strong> of ${n}` + (last ? `, applied <strong>${last.name}</strong>` : "");
+  drawStages();
   drawCircuit();
   drawState();
+}
+
+function drawStages() {
+  const now = pos ? stages.findLast(s => s.start < pos) : null;
+  $("stages").replaceChildren(...stages.map(s => {
+    const b = document.createElement("button");
+    b.textContent = s.name;
+    if (s === now) b.setAttribute("aria-current", "step");
+    b.onclick = () => { go(s.end); $("stages").children[stages.indexOf(s)].focus(); };
+    return b;
+  }));
+  $("note").textContent = now ? `${now.name}: ${now.note}` : "Pick a stage to run to its end, or step one gate at a time.";
 }
 
 const phaseColor = deg => `hsl(${(deg + 360) % 360} 70% 45%)`;
@@ -200,7 +290,7 @@ const phaseColor = deg => `hsl(${(deg + 360) % 360} 70% 45%)`;
 // shortcut: one column per layer, so a CX line can pass behind another gate in
 // its layer; split layers into columns like src/diagram.cpp if that gets confusing
 function drawCircuit() {
-  const COL = 80, ROW = 52, X0 = 48, Y0 = 30, nq = trace.qubits;
+  const COL = 94, ROW = 52, X0 = 48, Y0 = 30, nq = trace.qubits;
   const w = X0 + Math.max(trace.depth, 1) * COL + 24, h = Y0 + (nq - 1) * ROW + 30;
   const ink = "#16213b", wire = "#a3acbb", accent = "#3a3fd8", sheet = "#fbfcfd";
   let s = "";
@@ -208,7 +298,7 @@ function drawCircuit() {
     s += `<text x="0" y="${Y0 + q * ROW + 6}" font-family="STIX Two Text, serif" font-size="18" fill="${ink}">q<tspan dy="4" font-size="13">${q}</tspan></text>` +
          `<line x1="${X0 - 14}" x2="${w}" y1="${Y0 + q * ROW}" y2="${Y0 + q * ROW}" stroke="${wire}"/>`;
   // playhead: just after the last gate applied
-  const px = pos ? X0 + trace.steps[pos - 1].layer * COL + COL / 2 + 30 : X0 - 20;
+  const px = pos ? X0 + trace.steps[pos - 1].layer * COL + COL : X0 - 7;
   s += `<line x1="${px}" x2="${px}" y1="8" y2="${h - 8}" stroke="${accent}" stroke-width="2" stroke-dasharray="4 4"/>`;
   trace.steps.forEach((g, k) => {
     const done = k < pos, current = k === pos - 1;
@@ -236,6 +326,8 @@ function drawCircuit() {
   const svg = $("diagram");
   svg.setAttribute("width", w); svg.setAttribute("height", h);
   svg.innerHTML = s;
+  const box = svg.parentElement;  // keep the playhead in view
+  if (px < box.scrollLeft + X0 || px > box.scrollLeft + box.clientWidth - COL) box.scrollLeft = px - box.clientWidth / 2;
   svg.querySelectorAll(".gate").forEach(el => {
     el.onclick = () => go(+el.dataset.k + 1);
     el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); } };

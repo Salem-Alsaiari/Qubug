@@ -44,6 +44,7 @@ public:
     explicit Circuit(int num_qubits);
 
     Circuit& operator<<(const Gate& g);  // validates qubits, then appends
+    Circuit& barrier();                  // gates added later start in a new layer
 
     int num_qubits() const { return n_; }
     const std::vector<Gate>& gates() const { return gates_; }

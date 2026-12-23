@@ -34,7 +34,10 @@ Circuit read_circuit(std::istream& in) {
     int n;
     if (!(in >> word) || word != "qubits" || !(in >> n)) throw std::runtime_error("expected 'qubits N'");
     Circuit c(n);
-    while (in >> word && word != "end") c << read_gate(in, word);
+    while (in >> word && word != "end") {
+        if (word == "barrier") c.barrier();
+        else c << read_gate(in, word);
+    }
     return c;
 }
 

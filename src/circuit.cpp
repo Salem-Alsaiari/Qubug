@@ -62,6 +62,11 @@ Circuit& Circuit::operator<<(const Gate& g) {
     return *this;
 }
 
+Circuit& Circuit::barrier() {
+    std::fill(next_free_.begin(), next_free_.end(), depth_);
+    return *this;
+}
+
 std::vector<std::vector<std::size_t>> Circuit::layers() const {
     std::vector<std::vector<std::size_t>> out(depth_);
     for (std::size_t i = 0; i < gates_.size(); ++i) out[layer_of_[i]].push_back(i);
