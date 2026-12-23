@@ -5,10 +5,10 @@ Try the debugger in your browser: https://salem-alsaiari.github.io/Qubug/
 
 ![Stepping through a 3-qubit circuit in the web debugger](docs/debugger.gif)
 
-- C++17 simulator: H, X, Y, Z, S, T, RX, RY, RZ, CX, CZ, measurement, shots, Pauli expectations
+- C++17 simulator: H, X, Y, Z, S, T, RX, RY, RZ, CX, CZ, measurement, shots, gate noise, Pauli expectations
 - Step forward and back one gate or one layer at a time
 - Terminal and browser debuggers
-- Checked against Qiskit on random circuits
+- Checked against Qiskit on random circuits, and against Aer with gate noise
 
 ## Build
 Needs g++ and make (C++17). Uses AVX2 and OpenMP; on a CPU without AVX2 build with `make SIMD=`.
@@ -29,12 +29,13 @@ State s = c.run();   // Bell state
 
 std::mt19937_64 rng(1);
 s.sample(1000, rng);  // counts, e.g. {"00": 507, "11": 493}
+c.sample(1000, 0.01, rng);  // same, with a 1% chance of an error after each gate
 ```
 
 | Command | What it does |
 |---|---|
 | `make run EX=bell` | Run an example from `examples/` |
-| `make run EX=vqe_h2` | Find the ground-state energy of H₂ with VQE and compare it with the exact answer, then again with shot noise |
+| `make run EX=vqe_h2` | Find the ground-state energy of H₂ with VQE and compare it with the exact answer, then again with shot noise and gate errors |
 | `make run EX=debug` | Terminal debugger (edit `build_circuit()` in `examples/debug.cpp`) |
 | `make qiskit-check` | Compare against Qiskit (`pip install -r requirements.txt` first) |
 | `make bench` | Time Qubug against Qiskit Aer and qsim (`ARGS="--depth 20"` for Google-style circuits; see `tests/bench.py` for options) |

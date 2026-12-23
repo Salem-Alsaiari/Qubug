@@ -60,6 +60,28 @@ int main() {
         try { c << CX(1, 1); } catch (const std::invalid_argument&) { threw_same = true; }
         check(threw_range && threw_same && c.gates().empty(), "bad gates are rejected");
     }
+    {
+        std::mt19937_64 rng(42);
+        Circuit c(2);
+        c << H(0) << CX(0, 1);
+        check(c.noisy(0, rng).gates().size() == 2, "p = 0 adds no errors");
+        const std::size_t all = c.noisy(1, rng).gates().size();
+        check(all == 4 || all == 5, "p = 1 adds an error after every gate");
+
+        // X and Y flip the result, Z doesn't: 2/3 of the errors show
+        Circuit x(1);
+        x << X(0);
+        check(std::abs(x.sample(100000, 0.3, rng)["0"] - 20000) < 650,  // 5 standard deviations
+              "one-qubit errors flip 2/3 of the time");
+        // 8 of the 15 pairs flip exactly one qubit of the Bell state
+        auto bell = c.sample(100000, 0.3, rng);
+        check(std::abs(bell["01"] + bell["10"] - 16000) < 600, "two-qubit errors break Bell pairs 8/15 of the time");
+        check(bell["00"] + bell["01"] + bell["10"] + bell["11"] == 100000, "noisy sample counts every shot");
+
+        bool threw = false;
+        try { c.sample(1, 1.5, rng); } catch (const std::invalid_argument&) { threw = true; }
+        check(threw, "bad error probability is rejected");
+    }
 
     std::printf("\n%s (%d failed)\n", failures ? "FAILED" : "ALL PASSED", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
