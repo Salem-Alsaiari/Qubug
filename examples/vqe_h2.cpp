@@ -1,7 +1,7 @@
 // VQE for the hydrogen molecule: finds the lowest energy of H2 at several bond
 // lengths and compares it with the exact answer. Then does it again the way real
 // hardware has to, estimating every energy from a limited number of measurements
-// (shots), and with gates that sometimes go wrong. Exits with 1 if the results are off.
+// (shots), and with gates that sometimes go wrong, then corrects for those. Exits with 1 if the results are off.
 //
 // Two qubits, one per electron (one spin up, one spin down): 0 = the electron is
 // in the low (bonding) orbital, 1 = in the high (antibonding) one.
@@ -166,14 +166,28 @@ double average(const std::map<std::string, int>& counts, const std::string& paul
     return sum / shots;
 }
 
+// The same circuit with `scale` (1, 3, 5...) times the gate errors: every gate G
+// becomes G, undo G, G... The extra pairs cancel out, but their errors don't.
+Circuit fold(const Circuit& c, int scale) {
+    Circuit out(c.num_qubits());
+    for (const Gate& g : c.gates()) {
+        Gate undo = g;
+        undo.theta = -g.theta;  // H and CX undo themselves (S and T don't, but we have none)
+        out << g;
+        for (int i = 1; i < scale; i += 2) out << undo << g;
+    }
+    return out;
+}
+
 // Energy estimated from 2 * shots runs. One set of shots gives II, IZ, ZI and ZZ.
 // XX needs its own: H turns an X measurement into a Z one, which is all we can do.
-// `noise` is the chance of an error after each gate.
-double measured_energy(const Hamiltonian& h, double theta, int shots, std::mt19937_64& rng, double noise = 0) {
+// `noise` is the chance of an error after each gate, `scale` multiplies it (see fold).
+double measured_energy(const Hamiltonian& h, double theta, int shots, std::mt19937_64& rng, double noise = 0,
+                       int scale = 1) {
     Circuit c = ansatz(theta);
-    const auto z = c.sample(shots, noise, rng);
+    const auto z = fold(c, scale).sample(shots, noise, rng);
     c << H(0) << H(1);
-    const auto x = c.sample(shots, noise, rng);
+    const auto x = fold(c, scale).sample(shots, noise, rng);
     double e = 0;
     for (const Term& t : h.terms) e += t.weight * average(t.pauli == "XX" ? x : z, t.pauli);
     return e;
@@ -272,6 +286,37 @@ bool with_gate_noise(const Hamiltonian& h, const Result& best) {
     return error[2] > 0.05 && miss < 0.0016;
 }
 
+// Zero-noise extrapolation: we can't turn the gate errors down, but we can turn
+// them up. Read the energy at 1x, 3x and 5x the errors, then follow the trend
+// back to 0x. The weights below are the value at 0 of the line through the
+// readings at 1 and 3, and of the parabola through those at 1, 3 and 5.
+bool with_extrapolation(const Hamiltonian& h, const Result& best) {
+    std::mt19937_64 rng(2026);
+    const int tries = 200;
+    bool ok = true;
+    std::puts("\n\nZero-noise extrapolation at the best theta, 10000 shots per reading (exact -1.1373)\n");
+    std::puts("                     average result                     typical error");
+    std::puts("gate error   as read      line  parabola     as read     line  parabola");
+    for (double noise : {0.001, 0.01, 0.05}) {
+        double average[3] = {}, error[3] = {};
+        for (int i = 0; i < tries; ++i) {
+            const double e1 = measured_energy(h, best.theta, 10000, rng, noise, 1);
+            const double e3 = measured_energy(h, best.theta, 10000, rng, noise, 3);
+            const double e5 = measured_energy(h, best.theta, 10000, rng, noise, 5);
+            const double result[3] = {e1, (3 * e1 - e3) / 2, (15 * e1 - 10 * e3 + 3 * e5) / 8};
+            for (int k = 0; k < 3; ++k) {
+                average[k] += result[k] / tries;
+                error[k] += std::pow(result[k] - best.energy, 2) / tries;
+            }
+        }
+        for (double& e : error) e = std::sqrt(e);
+        std::printf("%9.1f%%  %8.4f  %8.4f  %8.4f     %7.4f  %7.4f   %7.4f\n", noise * 100, average[0], average[1],
+                    average[2], error[0], error[1], error[2]);
+        if (noise >= 0.01) ok &= error[1] < error[0] / 2 && error[2] < error[0] / 2;
+    }
+    return ok;
+}
+
 int main() {
     bool ok = true;
 
@@ -299,6 +344,7 @@ int main() {
     std::printf("\nLowest energy: %.4f at %.3f angstrom\n", best, best_length);
     ok &= with_shots(h, r);
     ok &= with_gate_noise(h, r);
+    ok &= with_extrapolation(h, r);
     std::puts(ok ? "\nPASS: matches the exact and textbook energies" : "\nFAIL: energies don't match");
     return ok ? 0 : 1;
 }
