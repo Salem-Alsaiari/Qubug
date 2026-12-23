@@ -3,6 +3,8 @@ Step-through debugger and C++ state-vector simulator for quantum circuits.
 
 Try the debugger in your browser: https://salem-alsaiari.github.io/Qubug/
 
+New to qubits? Start with [lesson 1](https://salem-alsaiari.github.io/Qubug/lessons/qubits.html).
+
 ![Stepping through a 3-qubit circuit in the web debugger](docs/debugger.gif)
 
 - C++17 simulator: H, X, Y, Z, S, T, RX, RY, RZ, CX, CZ, measurement, shots, gate noise, Pauli expectations
