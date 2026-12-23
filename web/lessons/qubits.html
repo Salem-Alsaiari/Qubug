@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 1: a qubit is a point on a circle | Qubug</title>
+<meta name="description" content="What a qubit is, for people who know probability and a little linear algebra.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #eef1f4; --sheet: #fbfcfd; --ink: #16213b; --ink-soft: #4a5570;
+    --wire: #a3acbb; --rule: #d6dbe3; --accent: #3a3fd8; --accent-wash: #e3e4fb; --err: #b3261e; --ok: #1c6b3c;
+    --plus: hsl(0 70% 45%); --minus: hsl(180 80% 30%);  /* same phase colours as the debugger */
+    --serif: "STIX Two Text", "Cambria Math", Georgia, serif;
+    --sans: "Atkinson Hyperlegible", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--sans); }
+  .page { max-width: 1160px; margin: 0 auto; padding: 32px 24px 96px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 48px; font-size: 15px; color: var(--ink-soft); }
+  .top a { color: var(--ink-soft); }
+  .top .brand { font: 600 26px/1 var(--serif); color: var(--ink); text-decoration: none; }
+  .top .to-debugger { margin-left: auto; }
+  h1 { margin: 0 0 16px; max-width: 14ch; font: 600 clamp(40px, 6.4vw, 72px)/1.02 var(--serif); letter-spacing: -0.02em; text-wrap: balance; }
+  .lead { margin: 0 0 56px; max-width: 54ch; font-size: 20px; color: var(--ink-soft); }
+
+  .lesson { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 64px; align-items: start; }
+  .text { max-width: 62ch; }
+  h2 { margin: 64px 0 12px; font: 600 30px/1.15 var(--serif); letter-spacing: -0.01em; }
+  .text > header + section h2 { margin-top: 0; }
+  p { margin: 0 0 16px; }
+  .text a { color: var(--accent); }
+  .m { font-family: var(--serif); font-size: 1.08em; white-space: nowrap; }
+  .display { margin: 20px 0 24px; font: 26px/1.4 var(--serif); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .vec { display: inline-grid; grid-template-columns: repeat(var(--cols, 1), auto); gap: 0 16px; padding: 2px 12px; text-align: center; position: relative; }
+  .vec::before, .vec::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; border: solid var(--ink); }
+  .vec::before { left: 0; border-width: 1.5px 0 1.5px 1.5px; }
+  .vec::after { right: 0; border-width: 1.5px 1.5px 1.5px 0; }
+  .aside { margin: 24px 0; padding-left: 20px; border-left: 3px solid var(--rule); color: var(--ink-soft); }
+
+  button { font: 700 15px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--wire); border-radius: 6px; padding: 9px 14px; cursor: pointer; }
+  button:hover { background: #fff; border-color: var(--ink-soft); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #2f33b8; }
+  /* inline: moves the figure to the state being discussed */
+  button.set { display: inline; padding: 1px 6px; border: 0; border-radius: 4px; background: var(--accent-wash); color: #2f33b8; font: 1.02em var(--serif); }
+  button.set:hover { background: #d0d2f8; }
+
+  /* figure */
+  .figure { position: sticky; top: 24px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
+  .figure.copy { position: static; max-width: 460px; box-shadow: none; }
+  .plots { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; align-items: stretch; }
+  .plots > div { display: flex; flex-direction: column; }
+  .plots svg { margin-top: auto; }
+  .plots h3 { margin: 0; font: 600 18px/1.2 var(--serif); }
+  .plots p { margin: 2px 0 6px; font-size: 14px; line-height: 1.35; color: var(--ink-soft); }
+  .plots svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { font-family: var(--serif); fill: var(--ink-soft); }
+  .dial { cursor: grab; border-radius: 50%; touch-action: none; }
+  .dial:active { cursor: grabbing; }
+  .readout { width: 100%; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .readout th { text-align: left; font-size: 13px; color: var(--ink-soft); padding: 0 10px 4px 0; }
+  .readout td { border-top: 1px solid var(--rule); padding: 6px 10px 6px 0; font: 19px var(--serif); white-space: nowrap; }
+  .readout td:last-child, .readout th:last-child { width: 45%; padding-right: 0; }
+  .bar { display: block; height: 14px; border-radius: 3px; min-width: 1px; }
+  .figure .hint { margin: 12px 0 0; font-size: 14px; color: var(--ink-soft); }
+
+  /* experiments */
+  .try { margin: 24px 0; padding: 20px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
+  .try > :last-child { margin-bottom: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .tally { display: grid; grid-template-columns: auto 1fr 5ch; gap: 8px 12px; align-items: center; font: 19px var(--serif); font-variant-numeric: tabular-nums; }
+  .tally .bar { background: var(--ink); }
+  .tally span:nth-child(3n) { text-align: right; }
+
+  /* questions */
+  .check { margin-top: 64px; padding-top: 8px; }
+  .questions { margin: 0; padding: 0; list-style: none; counter-reset: q; }
+  .questions > li { counter-increment: q; padding: 24px 0; border-top: 1px solid var(--rule); }
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  legend, .ask { display: block; padding: 0; margin-bottom: 12px; }
+  legend::before, .ask::before { content: counter(q) ". "; font-weight: 700; }
+  .choice { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; cursor: pointer; }
+  .choice input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; transform: translateY(3px); }
+  .questions input[type=text] { width: 12ch; padding: 8px 10px; font: 18px var(--serif); color: var(--ink); background: var(--sheet); border: 1px solid var(--wire); border-radius: 6px; }
+  .questions .row { align-items: center; margin: 12px 0 0; }
+  .feedback { margin: 12px 0 0; }
+  .feedback:empty { display: none; }
+  .feedback.right { color: var(--ok); }
+  .feedback.wrong { color: var(--err); }
+  #score { padding-top: 24px; border-top: 1px solid var(--rule); font: 600 24px/1.3 var(--serif); }
+
+  @media (max-width: 980px) {
+    .page { padding: 20px 20px 64px; }
+    .top { margin-bottom: 28px; }
+    .lead { margin-bottom: 28px; }
+    .lesson { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .figure { order: -1; top: 0; z-index: 1; padding: 12px; max-width: 460px; width: 100%; justify-self: center; box-shadow: 0 6px 20px rgb(22 33 59 / .12); }
+    .figure .hint, .plots p { display: none; }
+    .plots { grid-template-columns: 1fr 1fr; padding: 0 12%; gap: 24px; }
+    .dial text { font-size: 28px; }
+    .readout { margin-top: 6px; }
+    .readout th { display: none; }
+    .readout td { padding: 2px 10px 2px 0; font-size: 17px; }
+    h2 { scroll-margin-top: 300px; }
+  }
+  @media (max-width: 980px) and (max-height: 620px) { .figure { position: static; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <nav class="top" aria-label="Site">
+    <a class="brand" href="../">Qubug</a>
+    <span>Lesson 1</span>
+    <a class="to-debugger" href="../">Open the debugger</a>
+  </nav>
+
+  <main>
+  <div class="lesson">
+    <div class="text">
+    <header>
+      <h1>A qubit is a point on a circle</h1>
+      <p class="lead">You know how to describe a coin flip with probabilities.</p>
+    </header>
+      <section>
+        <h2>Start with a coin</h2>
+        <p>Before you look at a flipped coin, all you can say is how likely each side is. Call the sides 0 and 1 and write the two probabilities as a vector:</p>
+        <div class="display"><span class="vec"><span><i>p</i><sub>0</sub></span><span><i>p</i><sub>1</sub></span></span> <span><i>p</i><sub>0</sub> + <i>p</i><sub>1</sub> = 1</span></div>
+        <p>Neither number can be negative, and they add to 1. So every possible coin, fair or not, is a point on one short line. That's the smaller plot in the interactive figure.</p>
+      </section>
+
+      <section>
+        <h2>Now square the amplitudes</h2>
+        <p>A qubit is also a vector of two numbers. They're called <b>amplitudes</b>. It's their <em>squares</em> that must add to 1.</p>
+        <div class="display"><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span><i>a</i><sup>2</sup> + <i>b</i><sup>2</sup> = 1</span></div>
+        <p>That is the equation of a circle with radius 1, so every point on the circle is a possible qubit. When you look at the qubit, called <b>measuring</b> it, you see 0 or 1:</p>
+        <div class="display"><span>P(0) = <i>a</i><sup>2</sup></span> <span>P(1) = <i>b</i><sup>2</sup></span></div>
+        <p>Drag the arrow in the figure and watch the coin follow. For example: <button class="set" data-a="0.6" data-b="0.8">(0.6, 0.8)</button> gives 0 with probability 0.6² = 0.36 and 1 with probability 0.8² = 0.64.</p>
+      </section>
+
+      <section>
+        <h2>The notation</h2>
+        <p>Two states are specially named:</p>
+        <div class="display"><span>|0⟩ = </span><span class="vec"><span>1</span><span>0</span></span> <span>|1⟩ = </span><span class="vec"><span>0</span><span>1</span></span></div>
+        <p>You read <span class="m">|0⟩</span> as “ket zero”. It's only a way of writing a column vector. These two are a basis; every qubit is a combination of them:</p>
+        <div class="display"><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>= <i>a</i>|0⟩ + <i>b</i>|1⟩</span></div>
+        <p>When both amplitudes are nonzero, people say the qubit is in a <b>superposition</b>. Here's the most used one, an even split: <button class="set" data-a="0.70710678" data-b="0.70710678">(1/√2, 1/√2)</button>. Each square is 1/2, so its probability is 1/2 for 0 and 1/2 for 1.</p>
+      </section>
+
+      <section>
+        <h2>Amplitudes can be negative</h2>
+        <p>A probability can't be below zero, but an amplitude can, because squaring removes the sign. Compare the even split above with <button class="set" data-a="0.70710678" data-b="-0.70710678">(1/√2, −1/√2)</button>.</p>
+        <p>The faint dots on the circle mark every qubit that has the same probabilities as yours. So is the sign even useful? You can test it. Quantum computers change qubits by multiplying them by matrices. This matrix is called <span class="m">H</span>:</p>
+        <div class="display"><span>H = <span style="white-space:nowrap">1/√2</span></span> <span class="vec" style="--cols:2"><span>1</span><span>1</span><span>1</span><span>−1</span></span></div>
+        <p>To apply it, multiply with the matrix on the <strong>left</strong> and the qubit on the <strong>right</strong>, H × vector:</p>
+        <div class="display"><span>H</span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>= 1/√2</span> <span class="vec" style="--cols:2"><span>1</span><span>1</span><span>1</span><span>−1</span></span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>= 1/√2</span> <span class="vec"><span><i>a</i> + <i>b</i></span><span><i>a</i> − <i>b</i></span></span></div>
+        <p>The top row adds the two amplitudes and the bottom row subtracts them. Feed it both even splits:</p>
+        <div class="try">
+          <p>Both act the same on their own. What do you expect to measure after H?</p>
+          <div class="row"><button class="primary" id="run-h">Run both on the simulator</button></div>
+          <div class="tally" id="h-out" style="grid-template-columns:auto 1fr auto" aria-live="polite">
+            <span>(1/√2, 1/√2)</span><span></span><span>not run yet</span>
+            <span>(1/√2, −1/√2)</span><span></span><span>not run yet</span>
+          </div>
+        </div>
+        <p id="h-explain" hidden>Two coins with the same probabilities can never behave differently. These two qubits do: one always gives 0 and the other always gives 1. In the first, the bottom row computes 1/2 − 1/2 and the chance of a 1 cancels out completely. In the second, the top row cancels instead.</p>
+        <p class="aside">Flipping <em>both</em> signs is different. No experiment can tell <span class="m">(<i>a</i>, <i>b</i>)</span> from <span class="m">(−<i>a</i>, −<i>b</i>)</span>, so opposite points on the circle count as the same qubit. What matters is the sign of one amplitude compared with the other.</p>
+      </section>
+
+      <section>
+        <h2>Measuring changes the qubit</h2>
+        <p>You never get to see the amplitudes. Measuring gives you a 0 or a 1, and afterwards the qubit <em>is</em> what you saw: <span class="m">|0⟩</span> or <span class="m">|1⟩</span>. The old amplitudes are gone.</p>
+        <p>To estimate the probabilities you have to prepare the same qubit many times and measure each one once. Try it with whatever the figure shows now:</p>
+        <div class="try">
+          <div class="row"><button data-shots="1">Measure 1</button><button data-shots="100">Measure 100</button><button data-shots="10000">Measure 10,000</button></div>
+          <div class="tally" id="tally" aria-live="polite">
+            <span>0</span><span><span class="bar" style="width:0"></span></span><span>0</span>
+            <span>1</span><span><span class="bar" style="width:0"></span></span><span>0</span>
+          </div>
+          <p id="tally-note" style="margin-top:12px;color:var(--ink-soft);font-size:16px">Each one is a freshly prepared copy.</p>
+        </div>
+        <p class="aside">One thing left out: amplitudes can also be complex numbers, and then the probability is the squared length, <span class="m">|<i>a</i>|²</span>.</p>
+      </section>
+    </div>
+
+    <aside class="figure" id="figure" aria-label="Interactive figure">
+      <div class="plots">
+        <div>
+          <h3>Qubit</h3>
+          <p>Amplitudes: anywhere on the circle</p>
+          <svg class="dial" viewBox="-125 -125 250 250" role="slider" tabindex="0" aria-label="Qubit direction in degrees" aria-valuemin="0" aria-valuemax="359"></svg>
+        </div>
+        <div>
+          <h3>Coin</h3>
+          <p>Probabilities: on the line</p>
+          <svg class="coin" viewBox="-22 -132 150 157" aria-hidden="true"></svg>
+        </div>
+      </div>
+      <table class="readout">
+        <thead><tr><th scope="col">State</th><th scope="col">Amplitude</th><th scope="col">Squared</th><th scope="col">Probability</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint">Drag the arrow, or focus it and use the arrow keys. Red is positive, cyan is negative.</p>
+    </aside>
+  </div>
+
+  <section class="text check">
+        <h2>Check yourself</h2>
+        <p>Type decimals, fractions or things like <span class="m">sqrt(3)/2</span>. You can try as often as you like.</p>
+        <ol class="questions" id="questions">
+          <li><form data-answer="0.64" data-near="0.8:That's the amplitude. Square it to get the probability.;0.36:That's the chance of measuring 0."
+            data-right="Yes: (−0.8)² = 0.64. The minus sign disappears when you square.">
+            <label class="ask" for="q1">A qubit is (0.6, −0.8). What is the probability of measuring 1?</label>
+            <div class="row"><input type="text" id="q1" autocomplete="off"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-right="Yes: 0.36 + 0.64 = 1. A negative amplitude is fine.">
+            <fieldset><legend>Which of these is a possible qubit?</legend>
+            <label class="choice"><input type="radio" name="q2" data-why="Those add to 1, but it's the squares that have to. 0.25 + 0.25 is only 0.5."><span class="m">(0.5, 0.5)</span></label>
+            <label class="choice"><input type="radio" name="q2" value="yes"><span class="m">(−0.6, 0.8)</span></label>
+            <label class="choice"><input type="radio" name="q2" data-why="The squares add to 2, so it's outside the circle."><span class="m">(1, 1)</span></label>
+            <label class="choice"><input type="radio" name="q2" data-why="1.5² is already 2.25. No amplitude can be larger than 1."><span class="m">(1.5, −0.5)</span></label></fieldset>
+            <div class="row"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-answer="0.8660254" data-near="0.75:That's b². Take the square root.;0.5:Then the squares would add to 0.5. They need to add to 1.;-0.8660254:Right size, but the question asks for the positive one."
+            data-right="Yes: b² = 1 − 1/4 = 3/4, so b = √3/2, about 0.866.">
+            <label class="ask" for="q3">A qubit is (1/2, <i>b</i>) and <i>b</i> is positive. What is <i>b</i>?</label>
+            <div class="row"><input type="text" id="q3" autocomplete="off"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-right="Yes. Both give 50/50, so the results look the same. You have to apply something like H first.">
+            <fieldset><legend>You get 1,000 copies of a qubit. They're all <span class="m">(1/√2, 1/√2)</span> or all <span class="m">(1/√2, −1/√2)</span>. If you just measure each one, can you tell which?</legend>
+            <label class="choice"><input type="radio" name="q4" data-why="Measuring gives only 0 or 1, never the sign. What are the probabilities for each?"><span>Yes, the second kind gives negative results</span></label>
+            <label class="choice"><input type="radio" name="q4" data-why="Square the amplitudes: is there really a difference?"><span>Yes, the second kind gives 1 more often</span></label>
+            <label class="choice"><input type="radio" name="q4" value="yes"><span>No, both kinds give the same results</span></label></fieldset>
+            <div class="row"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-answer="1" data-near="0.5:That was true before the first measurement. What is the qubit now?;0.25:These aren't independent flips. What is the qubit after the first measurement?;0:The qubit became what you saw."
+            data-right="Yes. After you see 1 the qubit is |1⟩, so measuring again gives 1 for certain.">
+            <label class="ask" for="q5">You measure <span class="m">(1/√2, 1/√2)</span> and get 1. Then you measure that <strong>same</strong> qubit again, without preparing a new one. What is the probability of getting 1 this time?</label>
+            <div class="row"><input type="text" id="q5" autocomplete="off"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form id="q6" data-right="Yes: |b| = √0.75, about 0.866, with a minus sign. The bottom left and bottom right of the circle both work.">
+            <p class="ask">Drag the arrow to a qubit that gives 1 with probability 0.75 and has a negative amplitude for |1⟩.</p>
+            <div class="figure copy" id="q6-figure"></div>
+            <div class="row"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+        </ol>
+        <p id="score" role="status">0 of 6 solved</p>
+  </section>
+  </main>
+</div>
+
+<script src="../dist/qubug.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const DEG = Math.PI / 180;
+const fmt = v => (v < -0.0005 ? "−" : "") + Math.abs(v).toFixed(3);
+const colour = v => v < 0 ? "var(--minus)" : "var(--plus)";
+
+// ---- Figure: one angle drives everything ------------------------------------
+// Runs the figure inside `root`. Returns { amps, turn }: its two amplitudes, and
+// a function that points it at an angle in degrees.
+function makeFigure(root, angle, changed = () => {}) {
+  const dial = root.querySelector(".dial"), coin = root.querySelector(".coin"), readout = root.querySelector("tbody");
+  const amps = () => [Math.cos(angle * DEG), Math.sin(angle * DEG)].map(v => Math.abs(v) < 1e-6 ? 0 : v);
+
+  function draw() {
+    const [a, b] = amps(), R = 92, x = a * R, y = -b * R;
+    const ghosts = [[a, -b], [-a, b], [-a, -b]].map(([p, q]) => `<circle cx="${p * R}" cy="${-q * R}" r="5" fill="#a3acbb"/>`).join("");
+    dial.innerHTML = `
+      <circle r="124" fill="transparent"/>
+      <path d="M-108 0H108M0 -108V108" stroke="#d6dbe3"/>
+      <circle r="${R}" fill="none" stroke="#16213b" stroke-width="1.5"/>
+      ${ghosts}
+      <path d="M${x} 0V${y}M0 ${y}H${x}" stroke="#a3acbb" stroke-dasharray="3 4"/>
+      <path d="M0 0H${x}" stroke="${colour(a)}" stroke-width="5"/><path d="M0 0V${y}" stroke="${colour(b)}" stroke-width="5"/>
+      <path d="M0 0L${x} ${y}" stroke="#3a3fd8" stroke-width="3"/>
+      <text x="103" y="-7" font-size="17">|0⟩</text><text x="7" y="-104" font-size="17">|1⟩</text>
+      <g class="handle"><circle cx="${x}" cy="${y}" r="24" fill="transparent"/><circle cx="${x}" cy="${y}" r="10" fill="#3a3fd8" stroke="#fbfcfd" stroke-width="3"/></g>`;
+    dial.setAttribute("aria-valuenow", Math.round(angle));
+    dial.setAttribute("aria-valuetext", `amplitudes ${fmt(a)} and ${fmt(b)}, probabilities ${fmt(a * a)} and ${fmt(b * b)}`);
+    const L = 100;
+    coin.innerHTML = `
+      <path d="M0 -112V0H112" fill="none" stroke="#d6dbe3"/>
+      <path d="M0 ${-L}L${L} 0" stroke="#16213b" stroke-width="1.5"/>
+      <path d="M${a * a * L} 0V${-b * b * L}H0" fill="none" stroke="#a3acbb" stroke-dasharray="3 4"/>
+      <circle cx="${a * a * L}" cy="${-b * b * L}" r="7" fill="#16213b"/>
+      <text x="84" y="20" font-size="17">P(0)</text><text x="-20" y="-118" font-size="17">P(1)</text>`;
+    readout.innerHTML = [a, b].map((v, i) => `<tr><td>|${i}⟩</td><td style="color:${colour(v)}">${fmt(v)}</td><td>${fmt(v * v)}</td>
+      <td><span class="bar" style="width:${v * v * 100}%;background:${colour(v)}"></span></td></tr>`).join("");
+  }
+
+  function turn(deg) { angle = (deg % 360 + 360) % 360; draw(); changed(); }
+
+  function follow(e) {
+    const box = dial.getBoundingClientRect();
+    const deg = Math.atan2(box.top + box.height / 2 - e.clientY, e.clientX - box.left - box.width / 2) / DEG;
+    const snaps = [30, 45].map(s => Math.round(deg / s) * s);  // easy to hit the useful angles
+    turn(snaps.find(s => Math.abs(s - deg) < 2.5) ?? Math.round(deg));
+  }
+  dial.onpointerdown = e => {
+    dial.setPointerCapture(e.pointerId);
+    follow(e);
+    dial.onpointermove = follow;
+  };
+  dial.onpointerup = dial.onpointercancel = () => dial.onpointermove = null;
+  dial.onkeydown = e => {
+    const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    if (!way) return;
+    e.preventDefault();
+    turn(Math.round(angle) + way * (e.shiftKey ? 15 : 1));
+  };
+
+  draw();
+  return { amps, turn };
+}
+
+$("q6-figure").innerHTML = $("figure").innerHTML;
+const q6 = makeFigure($("q6-figure"), 0);
+const main = makeFigure($("figure"), 53.1301, () => resetTally());  // (0.6, 0.8)
+document.querySelectorAll(".set").forEach(b => b.onclick = () => main.turn(Math.atan2(b.dataset.b, b.dataset.a) / DEG));
+
+// ---- Measuring --------------------------------------------------------------
+let counts = [0, 0];
+function showTally(note) {
+  const total = counts[0] + counts[1];
+  const cells = $("tally").children;
+  counts.forEach((n, i) => {
+    cells[3 * i + 1].firstChild.style.width = total ? n / total * 100 + "%" : 0;
+    cells[3 * i + 2].textContent = n.toLocaleString("en");
+  });
+  $("tally-note").textContent = note;
+}
+function resetTally() { counts = [0, 0]; showTally("Each one is a freshly prepared copy."); }
+document.querySelectorAll("[data-shots]").forEach(b => b.onclick = () => {
+  const p1 = main.amps()[1] ** 2;
+  for (let i = 0; i < +b.dataset.shots; i++) counts[Math.random() < p1 ? 1 : 0]++;
+  const total = counts[0] + counts[1];
+  showTally(`Measured 1 in ${(counts[1] / total * 100).toFixed(1)}% of ${total.toLocaleString("en")}. The amplitudes predict ${(p1 * 100).toFixed(1)}%.`);
+});
+
+// ---- H on both even splits, run by the C++ simulator ------------------------
+const MINUS = "qubits 1\nx 0\nh 0\nh 0";  // X then H makes (1/√2, −1/√2)
+$("run-h").onclick = async () => {
+  $("h-explain").hidden = false;
+  const cells = $("h-out").children;
+  try {
+    const trace = (await createQubug()).cwrap("qubug_trace", "string", ["string"]);
+    ["qubits 1\nh 0\nh 0", MINUS].forEach((text, i) => {
+      const [p0, p1] = JSON.parse(trace(text)).states.at(-1).map(([re, im]) => re * re + im * im);
+      cells[3 * i + 1].innerHTML = `<span class="bar" style="width:${Math.max(p0, p1) * 100}%"></span>`;
+      cells[3 * i + 2].textContent = `${p0 > p1 ? 0 : 1}, ${(Math.max(p0, p1) * 100).toFixed(0)}% of the time`;
+    });
+  } catch {
+    cells[2].textContent = cells[5].textContent = "The simulator didn't load. Reload the page and try again.";
+  }
+};
+
+// ---- Questions --------------------------------------------------------------
+// "0.75", "3/4", "sqrt(3)/2", "-√3/2", "75%"; NaN if it's something else
+function number(text) {
+  const part = s => {
+    const m = s.match(/^(-?)(\d*\.?\d*)(?:(?:sqrt|√)\(?(\d+\.?\d*)\)?)?$/);
+    if (!m || (!m[2] && !m[3])) return NaN;
+    return (m[1] ? -1 : 1) * (m[2] ? +m[2] : 1) * (m[3] ? Math.sqrt(m[3]) : 1);
+  };
+  let s = text.toLowerCase().replace(/[\s*]/g, "").replace(/−/g, "-"), scale = 1;
+  if (s.endsWith("%")) s = s.slice(0, -1), scale = 0.01;
+  const [top, bottom, extra] = s.split("/");
+  return extra !== undefined ? NaN : part(top) / (bottom === undefined ? 1 : part(bottom)) * scale;
+}
+const close = (x, y) => Math.abs(x - y) < 0.006;
+
+// Returns "" if right, else a hint
+function mistake(form) {
+  if (form.id === "q6") {
+    const [, b] = q6.amps();
+    if (b * b < 0.72 || b * b > 0.78) return `Yours gives 1 with probability ${fmt(b * b)}. You want 0.75.`;
+    return b < 0 ? "" : "The probability is right. Now make the amplitude for |1⟩ negative.";
+  }
+  if (form.dataset.answer) {
+    const x = number(form.querySelector("input").value);
+    if (Number.isNaN(x)) return "Type a number, like 0.25, 1/4 or sqrt(3)/2.";
+    if (close(x, +form.dataset.answer)) return "";
+    const near = form.dataset.near.split(";").map(s => s.split(/:(.*)/s)).find(([v]) => close(x, +v));
+    return near ? near[1] : "Not quite. Remember that a² + b² = 1, and the squares are the probabilities.";
+  }
+  const picked = form.querySelector("input:checked");
+  return !picked ? "Pick an answer first." : picked.value === "yes" ? "" : picked.dataset.why;
+}
+
+const forms = [...document.querySelectorAll("#questions form")];
+forms.forEach(form => form.onsubmit = e => {
+  e.preventDefault();
+  const hint = mistake(form), out = form.querySelector(".feedback");
+  out.className = "feedback " + (hint ? "wrong" : "right");
+  out.textContent = hint || form.dataset.right;
+  if (!hint) form.dataset.solved = "yes";
+  const solved = forms.filter(f => f.dataset.solved).length;
+  $("score").textContent = solved < forms.length ? `${solved} of ${forms.length} solved`
+    : "All 6 solved.";
+});
+</script>
+</body>
+</html>
