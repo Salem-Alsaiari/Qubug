@@ -124,7 +124,6 @@
     <div class="text">
     <header>
       <h1>A qubit is a point on a circle</h1>
-      <p class="lead">You know how to describe a coin flip with probabilities.</p>
     </header>
       <section>
         <h2>Start with a coin</h2>
@@ -134,7 +133,7 @@
       </section>
 
       <section>
-        <h2>Now square the amplitudes</h2>
+        <h2>What is a qubit???</h2>
         <p>A qubit is also a vector of two numbers. They're called <b>amplitudes</b>. It's their <em>squares</em> that must add to 1.</p>
         <div class="display"><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span><i>a</i><sup>2</sup> + <i>b</i><sup>2</sup> = 1</span></div>
         <p>That is the equation of a circle with radius 1, so every point on the circle is a possible qubit. When you look at the qubit, called <b>measuring</b> it, you see 0 or 1:</p>
@@ -146,7 +145,7 @@
         <h2>The notation</h2>
         <p>Two states are specially named:</p>
         <div class="display"><span>|0⟩ = </span><span class="vec"><span>1</span><span>0</span></span> <span>|1⟩ = </span><span class="vec"><span>0</span><span>1</span></span></div>
-        <p>You read <span class="m">|0⟩</span> as “ket zero”. It's only a way of writing a column vector. These two are a basis; every qubit is a combination of them:</p>
+        <p>You read <span class="m">|0⟩</span> as “ket zero”. It's one of the ways of writing a column vector. These two together become a basis; every qubit is a combination of them:</p>
         <div class="display"><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>= <i>a</i>|0⟩ + <i>b</i>|1⟩</span></div>
         <p>When both amplitudes are nonzero, people say the qubit is in a <b>superposition</b>. Here's the most used one, an even split: <button class="set" data-a="0.70710678" data-b="0.70710678">(1/√2, 1/√2)</button>. Each square is 1/2, so its probability is 1/2 for 0 and 1/2 for 1.</p>
       </section>
@@ -154,27 +153,27 @@
       <section>
         <h2>Amplitudes can be negative</h2>
         <p>A probability can't be below zero, but an amplitude can, because squaring removes the sign. Compare the even split above with <button class="set" data-a="0.70710678" data-b="-0.70710678">(1/√2, −1/√2)</button>.</p>
-        <p>The faint dots on the circle mark every qubit that has the same probabilities as yours. So is the sign even useful? You can test it. Quantum computers change qubits by multiplying them by matrices. This matrix is called <span class="m">H</span>:</p>
+        <p>The faint dots on the circle mark every qubit that has the same probabilities as yours. So is the sign even useful? Quantum computers change qubits by multiplying them by matrices. This matrix is called <span class="m">H</span>:</p>
         <div class="display"><span>H = <span style="white-space:nowrap">1/√2</span></span> <span class="vec" style="--cols:2"><span>1</span><span>1</span><span>1</span><span>−1</span></span></div>
         <p>To apply it, multiply with the matrix on the <strong>left</strong> and the qubit on the <strong>right</strong>, H × vector:</p>
         <div class="display"><span>H</span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>= 1/√2</span> <span class="vec" style="--cols:2"><span>1</span><span>1</span><span>1</span><span>−1</span></span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>= 1/√2</span> <span class="vec"><span><i>a</i> + <i>b</i></span><span><i>a</i> − <i>b</i></span></span></div>
-        <p>The top row adds the two amplitudes and the bottom row subtracts them. Feed it both even splits:</p>
+        <p>The top row adds the two amplitudes and the bottom row subtracts them. You can test it:</p>
         <div class="try">
-          <p>Both act the same on their own. What do you expect to measure after H?</p>
+          <p>Both act the same on their own. What do you expect to measure after applying H?</p>
           <div class="row"><button class="primary" id="run-h">Run both on the simulator</button></div>
           <div class="tally" id="h-out" style="grid-template-columns:auto 1fr auto" aria-live="polite">
             <span>(1/√2, 1/√2)</span><span></span><span>not run yet</span>
             <span>(1/√2, −1/√2)</span><span></span><span>not run yet</span>
           </div>
         </div>
-        <p id="h-explain" hidden>Two coins with the same probabilities can never behave differently. These two qubits do: one always gives 0 and the other always gives 1. In the first, the bottom row computes 1/2 − 1/2 and the chance of a 1 cancels out completely. In the second, the top row cancels instead.</p>
+        <p id="h-explain" hidden>Two coins with the same probabilities can never behave differently. These two qubits do: one always gives 0 and the other always gives 1. In the first, the bottom row computes 1/2 − 1/2 and the amplitude for 1 cancels out completely. In the second, the top row cancels instead.</p>
         <p class="aside">Flipping <em>both</em> signs is different. No experiment can tell <span class="m">(<i>a</i>, <i>b</i>)</span> from <span class="m">(−<i>a</i>, −<i>b</i>)</span>, so opposite points on the circle count as the same qubit. What matters is the sign of one amplitude compared with the other.</p>
       </section>
 
       <section>
         <h2>Measuring changes the qubit</h2>
-        <p>You never get to see the amplitudes. Measuring gives you a 0 or a 1, and afterwards the qubit <em>is</em> what you saw: <span class="m">|0⟩</span> or <span class="m">|1⟩</span>. The old amplitudes are gone.</p>
-        <p>To estimate the probabilities you have to prepare the same qubit many times and measure each one once. Try it with whatever the figure shows now:</p>
+        <p>You never get to see the amplitudes. Measuring gives you a 0 or a 1, and afterwards the qubit <em>is</em> what you saw: <span class="m">|0⟩</span> or <span class="m">|1⟩</span>. The old amplitudes are GONE.</p>
+        <p>To estimate the probabilities you have to prepare the same qubit many times and measure each one once. Try it with the probabilities the interactive figure shows now:</p>
         <div class="try">
           <div class="row"><button data-shots="1">Measure 1</button><button data-shots="100">Measure 100</button><button data-shots="10000">Measure 10,000</button></div>
           <div class="tally" id="tally" aria-live="polite">
