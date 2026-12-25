@@ -3,7 +3,7 @@ Step-through debugger and C++ state-vector simulator for quantum circuits.
 
 Try the debugger in your browser: https://salem-alsaiari.github.io/Qubug/
 
-New to qubits? Start with [lesson 1](https://salem-alsaiari.github.io/Qubug/lessons/qubits.html).
+New to qubits? Start with [lesson 1](https://salem-alsaiari.github.io/Qubug/lessons/qubits.html), then [lesson 2](https://salem-alsaiari.github.io/Qubug/lessons/gates.html) on gates.
 
 ![Stepping through a 3-qubit circuit in the web debugger](docs/debugger.gif)
 
