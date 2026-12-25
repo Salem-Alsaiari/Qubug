@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 2: a gate moves the point | Qubug</title>
+<meta name="description" content="What quantum gates do to a qubit: mirror flips and turns of a circle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lesson.css">
+<style>
+  .ghost { display: none; }  /* here the hollow dot marks where the qubit was */
+  #q6-figure [data-gate]:not([data-gate=H], [data-gate=Z]) { display: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <nav class="top" aria-label="Site">
+    <a class="brand" href="../">Qubug</a>
+    <a href="qubits.html">Lesson 1</a>
+    <span>Lesson 2</span>
+    <a class="to-debugger" href="../">Open the debugger</a>
+  </nav>
+
+  <main>
+  <div class="lesson">
+    <div class="text">
+    <header>
+      <h1>A gate moves the point</h1>
+    </header>
+      <section>
+        <h2>X swaps the amplitudes</h2>
+        <p>In <a href="qubits.html">lesson 1</a> a qubit was a point on a circle, and you changed it by multiplying it by a matrix. A matrix used this way is called a <b>gate</b>. The simplest one is <span class="m">X</span>:</p>
+        <div class="display"><span>X</span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>=</span> <span class="vec" style="--cols:2"><span>0</span><span>1</span><span>1</span><span>0</span></span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>=</span> <span class="vec"><span><i>b</i></span><span><i>a</i></span></span></div>
+        <p>It turns <span class="m">|0⟩</span> into <span class="m">|1⟩</span> and <span class="m">|1⟩</span> into <span class="m">|0⟩</span>, like NOT on an ordinary bit. Start from <button class="set" data-zero>|0⟩</button> or <button class="set" data-a="0" data-b="1">|1⟩</button> and <button class="set" data-gate="X">apply X</button>.</p>
+        <p>The dashed line in the figure is a mirror. Swapping the two amplitudes flips the point across the diagonal. Apply X again and you're back where you started.</p>
+      </section>
+
+      <section>
+        <h2>Z flips one sign</h2>
+        <div class="display"><span>Z</span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>=</span> <span class="vec" style="--cols:2"><span>1</span><span>0</span><span>0</span><span>−1</span></span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>=</span> <span class="vec"><span><i>a</i></span><span>−<i>b</i></span></span></div>
+        <p>This is a mirror too, along the horizontal axis. Start from <button class="set" data-a="0.6" data-b="0.8">(0.6, 0.8)</button> and <button class="set" data-gate="Z">apply Z</button>. The sign on b flipped.</p>
+        <p>So if you measure right after Z, you can't tell it was there. A later gate can turn that sign into a different result.</p>
+      </section>
+
+      <section>
+        <h2>H is a mirror as well</h2>
+        <div class="display"><span>H = <span style="white-space:nowrap">1/√2</span></span> <span class="vec" style="--cols:2"><span>1</span><span>1</span><span>1</span><span>−1</span></span></div>
+        <p>Its mirror line is at 22.5°, halfway between <span class="m">|0⟩</span> and the even split at 45°. Start from <button class="set" data-zero>|0⟩</button> and <button class="set" data-gate="H">apply H</button>, then apply it again.</p>
+      </section>
+
+      <section>
+        <h2>RY turns the arrow</h2>
+        <p>X, Z and H each do one fixed thing. <span class="m">RY(θ)</span> lets you pick an angle:</p>
+        <div class="display"><span>RY(θ) =</span> <span class="vec" style="--cols:2"><span>cos θ/2</span><span>−sin θ/2</span><span>sin θ/2</span><span>cos θ/2</span></span></div>
+        <p>It turns the arrow counterclockwise by <strong>half</strong> of θ. Start from <button class="set" data-zero>|0⟩</button> and <button class="set" data-gate="RY(90°)">apply RY(90°)</button>: the arrow turns 45°.</p>
+        <p>Why half? Call the angle the arrow really turns <span class="m">φ</span>. The matrix for that turn is:</p>
+        <div class="display"><span class="vec" style="--cols:2"><span>cos φ</span><span>−sin φ</span><span>sin φ</span><span>cos φ</span></span></div>
+        <p>Now turn it by half a circle, <span class="m">φ = 180°</span>. Since <span class="m">cos 180° = −1</span> and <span class="m">sin 180° = 0</span>:</p>
+        <div class="display"><span class="vec" style="--cols:2"><span>−1</span><span>0</span><span>0</span><span>−1</span></span><span class="vec"><span><i>a</i></span><span><i>b</i></span></span> <span>=</span> <span class="vec"><span>−<i>a</i></span><span>−<i>b</i></span></span></div>
+        <p>BOTH signs flipped, and lesson 1 said that's the SAME qubit. So the arrow only needs 180° to bring every qubit back to itself. People wanted a full rotation to be called 360°, so they count with an angle twice as big (I think it's kinda dumb): <span class="m">θ = 2φ</span>. The arrow then turns by <span class="m">φ = θ/2</span>, and that's the θ/2 in the matrix.</p>
+        <p>From <span class="m">|0⟩</span>, RY(90°) and H end at the same point, but they're different gates. Apply each one twice and compare: H takes you back to <span class="m">|0⟩</span>, and RY(90°) goes on to <span class="m">|1⟩</span>.</p>
+      </section>
+
+      <section>
+        <h2>Order matters</h2>
+        <p>To apply several gates, multiply by one matrix after another. The first gate sits closest to the qubit, so you read it from right to left:</p>
+        <div class="display"><span>H X |0⟩</span> <span style="font-size:18px">means X first, then H</span></div>
+        <div class="try">
+          <p>Start from <span class="m">|0⟩</span>. Do you expect the same qubit from both orders?</p>
+          <div class="row"><button class="primary" id="run-order">Run both on the simulator</button></div>
+          <div class="tally" id="order-out" style="grid-template-columns:auto 1fr" aria-live="polite">
+            <span>X, then H</span><span>not run yet</span>
+            <span>H, then X</span><span>not run yet</span>
+          </div>
+        </div>
+        <p id="order-explain" hidden>Both are even splits, but the sign is different.</p>
+      </section>
+
+      <section>
+        <h2>Which matrices are gates?</h2>
+        <p>A gate has to turn <em>EVERY</em> qubit into a qubit, so the resulting squares of the amplitudes add to 1. This matrix on the left isn't a gate:</p>
+        <div class="display"><span class="vec" style="--cols:2"><span>1</span><span>1</span><span>0</span><span>0</span></span><span class="vec"><span>1/√2</span><span>1/√2</span></span> <span>=</span> <span class="vec"><span>√2</span><span>0</span></span></div>
+        <p>It looks fine on <span class="m">|0⟩</span> and <span class="m">|1⟩</span>: both become <span class="m">|0⟩</span>. But here the squares add to 2. You don't have to try every qubit to find out. Check the columns:</p>
+        <ol>
+          <li>The squares in each column add to 1.</li>
+          <li>The columns are perpendicular: their dot product is 0.</li>
+        </ol>
+        <details class="try">
+          <summary>See both checks worked out</summary>
+          <p>Here's the check for H, with the 1/√2 multiplied in:</p>
+          <div class="display"><span>H =</span> <span class="vec" style="--cols:2"><span>1/√2</span><span>1/√2</span><span>1/√2</span><span>−1/√2</span></span></div>
+          <ol>
+            <li>First column: <span class="m">(1/√2)² + (1/√2)²</span> <span class="m">= 1/2 + 1/2 = 1</span><br>Second column: <span class="m">(1/√2)² + (−1/√2)²</span> <span class="m">= 1/2 + 1/2 = 1</span></li>
+            <li>Dot product: <span class="m">(1/√2)(1/√2) + (1/√2)(−1/√2)</span> <span class="m">= 1/2 − 1/2 = 0</span></li>
+          </ol>
+          <p>H passes both, so it's a gate. Now the matrix from before:</p>
+          <div class="display"><span class="vec" style="--cols:2"><span>1</span><span>1</span><span>0</span><span>0</span></span></div>
+          <ol>
+            <li>First column: <span class="m">1² + 0² = 1</span><br>Second column: <span class="m">1² + 0² = 1</span></li>
+            <li>Dot product: <span class="m">1 × 1 + 0 × 0 = 1</span>, but it should be 0</li>
+          </ol>
+          <p>It passes the first check and fails the second, so it isn't a gate.</p>
+        </details>
+        <p>A matrix that passes both is called <b>orthogonal</b>. On the circle there are only two kinds: mirror flips and turns.</p>
+        <p>Both kinds can be undone. A mirror undoes itself, and you undo <span class="m">RY(θ)</span> with <span class="m">RY(−θ)</span>. Measuring can't be undone, so it isn't a gate.</p>
+        <p class="aside">With complex amplitudes the same rule has another name, <b>unitary</b>, and there are more gates than flips and turns.</p>
+      </section>
+    </div>
+
+    <aside class="figure" id="figure" aria-label="Interactive figure">
+      <div class="plots">
+        <div>
+          <h3>Qubit</h3>
+          <p>Amplitudes: anywhere on the circle</p>
+          <svg class="dial" viewBox="-125 -125 250 250" role="slider" tabindex="0" aria-label="Qubit direction in degrees" aria-valuemin="0" aria-valuemax="359"></svg>
+        </div>
+        <div>
+          <h3>Coin</h3>
+          <p>Probabilities: on the line</p>
+          <svg class="coin" viewBox="-22 -132 150 157" aria-hidden="true"></svg>
+        </div>
+      </div>
+      <table class="readout">
+        <thead><tr><th scope="col">State</th><th scope="col">Amplitude</th><th scope="col">Squared</th><th scope="col">Probability</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="gates" role="group" aria-label="Apply a gate">
+        <button type="button" data-gate="X">X</button><button type="button" data-gate="Z">Z</button><button type="button" data-gate="H">H</button><button type="button" data-gate="RY(90°)">RY(90°)</button><button type="button" data-zero>Reset</button>
+      </div>
+      <p class="path" role="status"></p>
+      <p class="hint">Press a gate or drag the arrow. The hollow dot is where the qubit was, and the dashed line is the mirror.</p>
+    </aside>
+  </div>
+
+  <section class="text check">
+        <h2>Check yourself</h2>
+        <p>Type decimals, fractions or things like <span class="m">sqrt(3)/2</span>. You can try as often as you like.</p>
+        <ol class="questions" id="questions">
+          <li><form data-answer="-0.8" data-near="0.6:That's the amplitude X moves to |1⟩.;0.8:Right size, but X keeps the sign.;0.64:That's the probability. The question asks for the amplitude."
+            data-hint="Not quite. X swaps the two amplitudes." data-right="Yes: X swaps them, so the qubit becomes (−0.8, 0.6).">
+            <label class="ask" for="q1">You apply X to (0.6, −0.8). What is the amplitude for |0⟩ now?</label>
+            <div class="display"><span>X =</span> <span class="vec" style="--cols:2"><span>0</span><span>1</span><span>1</span><span>0</span></span></div>
+            <div class="row"><input type="text" id="q1" autocomplete="off"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-answer="0.64" data-near="-0.64:A probability can't be negative. Square the amplitude.;0.36:That's the chance of measuring 0.;0.8:That was the amplitude. Square it.;-0.8:That's the amplitude. Square it."
+            data-right="Yes: the qubit is now (0.6, −0.8), and (−0.8)² = 0.64, the same as before Z.">
+            <label class="ask" for="q2">You apply Z to (0.6, 0.8). What is the probability of measuring 1?</label>
+            <div class="display"><span>Z =</span> <span class="vec" style="--cols:2"><span>1</span><span>0</span><span>0</span><span>−1</span></span></div>
+            <div class="row"><input type="text" id="q2" autocomplete="off"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-answer="180" data-near="90:The arrow has to turn 90°. RY turns it by half of θ.;45:The arrow has to turn 90°, and RY turns it by half of θ."
+            data-hint="Not quite. How far does the arrow have to turn? RY turns it by half of θ." data-right="Yes: RY(180°) turns the arrow by 90°.">
+            <label class="ask" for="q3">Which angle θ, in degrees between 0 and 360, makes <span class="m">RY(θ)</span> turn |0⟩ into |1⟩?</label>
+            <div class="row"><input type="text" id="q3" autocomplete="off"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-right="Yes: 0.36 + 0.64 = 1 in both columns, and 0.6 × 0.8 − 0.8 × 0.6 = 0.">
+            <fieldset><legend>Which of these is a gate?</legend>
+            <label class="choice"><input type="radio" name="q4" data-why="Each column's squares add to 0.5, not 1."><span class="vec m" style="--cols:2"><span>0.5</span><span>0.5</span><span>0.5</span><span>0.5</span></span></label>
+            <label class="choice"><input type="radio" name="q4" data-why="The first column's squares add to 4, so |0⟩ would leave the circle."><span class="vec m" style="--cols:2"><span>2</span><span>0</span><span>0</span><span>0.5</span></span></label>
+            <label class="choice"><input type="radio" name="q4" value="yes"><span class="vec m" style="--cols:2"><span>0.6</span><span>0.8</span><span>0.8</span><span>−0.6</span></span></label>
+            <label class="choice"><input type="radio" name="q4" data-why="Each column's squares add to 1, but the dot product is 0.96. The columns have to be perpendicular."><span class="vec m" style="--cols:2"><span>0.6</span><span>0.8</span><span>0.8</span><span>0.6</span></span></label></fieldset>
+            <div class="row"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form data-right="Yes. Undo the last gate first: X cancels X, and then H cancels H.">
+            <fieldset><legend>You apply H and then X. What brings back the qubit you started with?</legend>
+            <label class="choice"><input type="radio" name="q5" data-why="Try it in the figure from |0⟩: H, X, H, X ends at |1⟩."><span>H, then X</span></label>
+            <label class="choice"><input type="radio" name="q5" value="yes"><span>X, then H</span></label>
+            <label class="choice"><input type="radio" name="q5" data-why="Every gate can be undone. Only measuring can't."><span>Nothing, it can't be undone</span></label></fieldset>
+            <div class="row"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+
+          <li><form id="q6" data-right="Yes. The shortest way is H, Z, H, which does the same as X. Z changes a sign you can't measure, and the second H turns it into a different result.">
+            <p class="ask">Get from |0⟩ to |1⟩ using only H and Z.</p>
+            <div class="figure copy" id="q6-figure"></div>
+            <div class="row"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
+        </ol>
+        <p id="score" role="status">0 of 6 solved</p>
+  </section>
+  </main>
+</div>
+
+<script src="../dist/qubug.js"></script>
+<script src="lesson.js"></script>
+<script>
+// ---- Gates on the figure ----------------------------------------------------
+const GATES = { X: { mirror: 45 }, Z: { mirror: 0 }, H: { mirror: 22.5 }, "RY(90°)": { turn: 45 } };  // degrees on the circle
+
+// Shows a gate's move: where the qubit was, and the mirror or the arc it moved along
+function moveSvg(gate, from, to) {
+  const at = (deg, r) => `${r * Math.cos(deg * DEG)} ${-r * Math.sin(deg * DEG)}`, R = 92;
+  const [x, y] = at(from, R).split(" ");
+  const way = gate.turn ? `<path d="M${at(from, R)}A${R} ${R} 0 0 0 ${at(to, R)}" fill="none" stroke="#3a3fd8" stroke-width="5"/>`
+    : `<path d="M${at(gate.mirror, 116)}L${at(gate.mirror + 180, 116)}" stroke="#16213b" stroke-width="2" stroke-dasharray="8 5"/>
+       <path d="M${at(from, R)}L${at(to, R)}" stroke="#3a3fd8" stroke-width="1.5"/>`;
+  return way + `<circle cx="${x}" cy="${y}" r="8" fill="#fbfcfd" stroke="#3a3fd8" stroke-width="2.5"/>`;
+}
+
+// A figure with gate buttons. fromZero() is false once the reader drags the arrow.
+function gateFigure(root) {
+  let path = [], zero = true;
+  const show = () => root.querySelector(".path").textContent =
+    [zero ? "|0⟩" : "Your qubit", ...(path.length > 5 ? ["…"] : []), ...path.slice(-5)].join(" → ");
+  const fig = makeFigure(root, 0, extra => { if (!extra) path = [], zero = false; show(); });
+  const apply = name => {
+    const [a, b] = fig.amps(), from = Math.atan2(b, a) / DEG, gate = GATES[name];
+    const to = gate.turn ? from + gate.turn : 2 * gate.mirror - from;
+    path.push(name);
+    fig.turn(to, moveSvg(gate, from, to));
+  };
+  const reset = () => { fig.turn(0); zero = true; show(); };
+  show();
+  return { ...fig, apply, reset, fromZero: () => zero };
+}
+function wire(buttons, fig) {
+  buttons.forEach(b => b.onclick = () => b.dataset.gate ? fig.apply(b.dataset.gate)
+    : "zero" in b.dataset ? fig.reset() : fig.turn(Math.atan2(b.dataset.b, b.dataset.a) / DEG));
+}
+
+$("q6-figure").innerHTML = $("figure").innerHTML;
+const q6 = gateFigure($("q6-figure"));
+wire($("q6-figure").querySelectorAll("button"), q6);
+wire(document.querySelectorAll(".set, #figure button"), gateFigure($("figure")));
+
+// ---- Both orders, run by the C++ simulator ----------------------------------
+$("run-order").onclick = async () => {
+  const cells = $("order-out").children;
+  try {
+    const trace = (await createQubug()).cwrap("qubug_trace", "string", ["string"]);
+    ["qubits 1\nx 0\nh 0", "qubits 1\nh 0\nx 0"].forEach((text, i) => {
+      const [a, b] = JSON.parse(trace(text)).states.at(-1).map(([re]) => re);  // X and H keep amplitudes real
+      cells[2 * i + 1].textContent = `(${fmt(a)}, ${fmt(b)})`;
+    });
+    $("order-explain").hidden = false;
+  } catch {
+    cells[1].textContent = cells[3].textContent = "The simulator didn't load. Reload the page and try again.";
+  }
+};
+
+// ---- Questions --------------------------------------------------------------
+runQuestions({
+  q6() {
+    if (!q6.fromZero()) return "You moved the arrow yourself. Press Reset and use only the buttons.";
+    const [, b] = q6.amps();
+    return b * b > 0.99 ? "" : `Not there yet. Yours gives 1 with probability ${fmt(b * b)}, and |1⟩ gives 1 every time.`;
+  },
+});
+</script>
+</body>
+</html>

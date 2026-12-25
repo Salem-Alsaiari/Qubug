@@ -8,114 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --paper: #eef1f4; --sheet: #fbfcfd; --ink: #16213b; --ink-soft: #4a5570;
-    --wire: #a3acbb; --rule: #d6dbe3; --accent: #3a3fd8; --accent-wash: #e3e4fb; --err: #b3261e; --ok: #1c6b3c;
-    --plus: hsl(0 70% 45%); --minus: hsl(180 80% 30%);  /* same phase colours as the debugger */
-    --serif: "STIX Two Text", "Cambria Math", Georgia, serif;
-    --sans: "Atkinson Hyperlegible", system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--sans); }
-  .page { max-width: 1160px; margin: 0 auto; padding: 32px 24px 96px; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 48px; font-size: 15px; color: var(--ink-soft); }
-  .top a { color: var(--ink-soft); }
-  .top .brand { font: 600 26px/1 var(--serif); color: var(--ink); text-decoration: none; }
-  .top .to-debugger { margin-left: auto; }
-  h1 { margin: 0 0 16px; max-width: 14ch; font: 600 clamp(40px, 6.4vw, 72px)/1.02 var(--serif); letter-spacing: -0.02em; text-wrap: balance; }
-  .lead { margin: 0 0 56px; max-width: 54ch; font-size: 20px; color: var(--ink-soft); }
-
-  .lesson { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 64px; align-items: start; }
-  .text { max-width: 62ch; }
-  h2 { margin: 64px 0 12px; font: 600 30px/1.15 var(--serif); letter-spacing: -0.01em; }
-  .text > header + section h2 { margin-top: 0; }
-  p { margin: 0 0 16px; }
-  .text a { color: var(--accent); }
-  .m { font-family: var(--serif); font-size: 1.08em; white-space: nowrap; }
-  .display { margin: 20px 0 24px; font: 26px/1.4 var(--serif); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-  .vec { display: inline-grid; grid-template-columns: repeat(var(--cols, 1), auto); gap: 0 16px; padding: 2px 12px; text-align: center; position: relative; }
-  .vec::before, .vec::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; border: solid var(--ink); }
-  .vec::before { left: 0; border-width: 1.5px 0 1.5px 1.5px; }
-  .vec::after { right: 0; border-width: 1.5px 1.5px 1.5px 0; }
-  .aside { margin: 24px 0; padding-left: 20px; border-left: 3px solid var(--rule); color: var(--ink-soft); }
-
-  button { font: 700 15px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--wire); border-radius: 6px; padding: 9px 14px; cursor: pointer; }
-  button:hover { background: #fff; border-color: var(--ink-soft); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover { background: #2f33b8; }
-  /* inline: moves the figure to the state being discussed */
-  button.set { display: inline; padding: 1px 6px; border: 0; border-radius: 4px; background: var(--accent-wash); color: #2f33b8; font: 1.02em var(--serif); }
-  button.set:hover { background: #d0d2f8; }
-
-  /* figure */
-  .figure { position: sticky; top: 24px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
-  .figure.copy { position: static; max-width: 460px; box-shadow: none; }
-  .plots { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; align-items: stretch; }
-  .plots > div { display: flex; flex-direction: column; }
-  .plots svg { margin-top: auto; }
-  .plots h3 { margin: 0; font: 600 18px/1.2 var(--serif); }
-  .plots p { margin: 2px 0 6px; font-size: 14px; line-height: 1.35; color: var(--ink-soft); }
-  .plots svg { display: block; width: 100%; height: auto; overflow: visible; }
-  svg text { font-family: var(--serif); fill: var(--ink-soft); }
-  .dial { cursor: grab; border-radius: 50%; touch-action: none; }
-  .dial:active { cursor: grabbing; }
-  .readout { width: 100%; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .readout th { text-align: left; font-size: 13px; color: var(--ink-soft); padding: 0 10px 4px 0; }
-  .readout td { border-top: 1px solid var(--rule); padding: 6px 10px 6px 0; font: 19px var(--serif); white-space: nowrap; }
-  .readout td:last-child, .readout th:last-child { width: 45%; padding-right: 0; }
-  .bar { display: block; height: 14px; border-radius: 3px; min-width: 1px; }
-  .figure .hint { margin: 12px 0 0; font-size: 14px; color: var(--ink-soft); }
-
-  /* experiments */
-  .try { margin: 24px 0; padding: 20px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
-  .try > :last-child { margin-bottom: 0; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-  .tally { display: grid; grid-template-columns: auto 1fr 5ch; gap: 8px 12px; align-items: center; font: 19px var(--serif); font-variant-numeric: tabular-nums; }
-  .tally .bar { background: var(--ink); }
-  .tally span:nth-child(3n) { text-align: right; }
-
-  /* questions */
-  .check { margin-top: 64px; padding-top: 8px; }
-  .questions { margin: 0; padding: 0; list-style: none; counter-reset: q; }
-  .questions > li { counter-increment: q; padding: 24px 0; border-top: 1px solid var(--rule); }
-  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-  legend, .ask { display: block; padding: 0; margin-bottom: 12px; }
-  legend::before, .ask::before { content: counter(q) ". "; font-weight: 700; }
-  .choice { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; cursor: pointer; }
-  .choice input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; transform: translateY(3px); }
-  .questions input[type=text] { width: 12ch; padding: 8px 10px; font: 18px var(--serif); color: var(--ink); background: var(--sheet); border: 1px solid var(--wire); border-radius: 6px; }
-  .questions .row { align-items: center; margin: 12px 0 0; }
-  .feedback { margin: 12px 0 0; }
-  .feedback:empty { display: none; }
-  .feedback.right { color: var(--ok); }
-  .feedback.wrong { color: var(--err); }
-  #score { padding-top: 24px; border-top: 1px solid var(--rule); font: 600 24px/1.3 var(--serif); }
-
-  @media (max-width: 980px) {
-    .page { padding: 20px 20px 64px; }
-    .top { margin-bottom: 28px; }
-    .lead { margin-bottom: 28px; }
-    .lesson { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-    .figure { order: -1; top: 0; z-index: 1; padding: 12px; max-width: 460px; width: 100%; justify-self: center; box-shadow: 0 6px 20px rgb(22 33 59 / .12); }
-    .figure .hint, .plots p { display: none; }
-    .plots { grid-template-columns: 1fr 1fr; padding: 0 12%; gap: 24px; }
-    .dial text { font-size: 28px; }
-    .readout { margin-top: 6px; }
-    .readout th { display: none; }
-    .readout td { padding: 2px 10px 2px 0; font-size: 17px; }
-    h2 { scroll-margin-top: 300px; }
-  }
-  @media (max-width: 980px) and (max-height: 620px) { .figure { position: static; } }
-</style>
+<link rel="stylesheet" href="lesson.css">
 </head>
 <body>
 <div class="page">
   <nav class="top" aria-label="Site">
     <a class="brand" href="../">Qubug</a>
     <span>Lesson 1</span>
+    <a href="gates.html">Lesson 2</a>
     <a class="to-debugger" href="../">Open the debugger</a>
   </nav>
 
@@ -247,75 +147,14 @@
             <div class="row"><button>Check</button></div><p class="feedback" role="status"></p></form></li>
         </ol>
         <p id="score" role="status">0 of 6 solved</p>
+        <p>Next: <a href="gates.html">lesson 2, what gates do to a qubit</a>.</p>
   </section>
   </main>
 </div>
 
 <script src="../dist/qubug.js"></script>
+<script src="lesson.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const DEG = Math.PI / 180;
-const fmt = v => (v < -0.0005 ? "−" : "") + Math.abs(v).toFixed(3);
-const colour = v => v < 0 ? "var(--minus)" : "var(--plus)";
-
-// ---- Figure: one angle drives everything ------------------------------------
-// Runs the figure inside `root`. Returns { amps, turn }: its two amplitudes, and
-// a function that points it at an angle in degrees.
-function makeFigure(root, angle, changed = () => {}) {
-  const dial = root.querySelector(".dial"), coin = root.querySelector(".coin"), readout = root.querySelector("tbody");
-  const amps = () => [Math.cos(angle * DEG), Math.sin(angle * DEG)].map(v => Math.abs(v) < 1e-6 ? 0 : v);
-
-  function draw() {
-    const [a, b] = amps(), R = 92, x = a * R, y = -b * R;
-    const ghosts = [[a, -b], [-a, b], [-a, -b]].map(([p, q]) => `<circle cx="${p * R}" cy="${-q * R}" r="5" fill="#a3acbb"/>`).join("");
-    dial.innerHTML = `
-      <circle r="124" fill="transparent"/>
-      <path d="M-108 0H108M0 -108V108" stroke="#d6dbe3"/>
-      <circle r="${R}" fill="none" stroke="#16213b" stroke-width="1.5"/>
-      ${ghosts}
-      <path d="M${x} 0V${y}M0 ${y}H${x}" stroke="#a3acbb" stroke-dasharray="3 4"/>
-      <path d="M0 0H${x}" stroke="${colour(a)}" stroke-width="5"/><path d="M0 0V${y}" stroke="${colour(b)}" stroke-width="5"/>
-      <path d="M0 0L${x} ${y}" stroke="#3a3fd8" stroke-width="3"/>
-      <text x="103" y="-7" font-size="17">|0⟩</text><text x="7" y="-104" font-size="17">|1⟩</text>
-      <g class="handle"><circle cx="${x}" cy="${y}" r="24" fill="transparent"/><circle cx="${x}" cy="${y}" r="10" fill="#3a3fd8" stroke="#fbfcfd" stroke-width="3"/></g>`;
-    dial.setAttribute("aria-valuenow", Math.round(angle));
-    dial.setAttribute("aria-valuetext", `amplitudes ${fmt(a)} and ${fmt(b)}, probabilities ${fmt(a * a)} and ${fmt(b * b)}`);
-    const L = 100;
-    coin.innerHTML = `
-      <path d="M0 -112V0H112" fill="none" stroke="#d6dbe3"/>
-      <path d="M0 ${-L}L${L} 0" stroke="#16213b" stroke-width="1.5"/>
-      <path d="M${a * a * L} 0V${-b * b * L}H0" fill="none" stroke="#a3acbb" stroke-dasharray="3 4"/>
-      <circle cx="${a * a * L}" cy="${-b * b * L}" r="7" fill="#16213b"/>
-      <text x="84" y="20" font-size="17">P(0)</text><text x="-20" y="-118" font-size="17">P(1)</text>`;
-    readout.innerHTML = [a, b].map((v, i) => `<tr><td>|${i}⟩</td><td style="color:${colour(v)}">${fmt(v)}</td><td>${fmt(v * v)}</td>
-      <td><span class="bar" style="width:${v * v * 100}%;background:${colour(v)}"></span></td></tr>`).join("");
-  }
-
-  function turn(deg) { angle = (deg % 360 + 360) % 360; draw(); changed(); }
-
-  function follow(e) {
-    const box = dial.getBoundingClientRect();
-    const deg = Math.atan2(box.top + box.height / 2 - e.clientY, e.clientX - box.left - box.width / 2) / DEG;
-    const snaps = [30, 45].map(s => Math.round(deg / s) * s);  // easy to hit the useful angles
-    turn(snaps.find(s => Math.abs(s - deg) < 2.5) ?? Math.round(deg));
-  }
-  dial.onpointerdown = e => {
-    dial.setPointerCapture(e.pointerId);
-    follow(e);
-    dial.onpointermove = follow;
-  };
-  dial.onpointerup = dial.onpointercancel = () => dial.onpointermove = null;
-  dial.onkeydown = e => {
-    const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
-    if (!way) return;
-    e.preventDefault();
-    turn(Math.round(angle) + way * (e.shiftKey ? 15 : 1));
-  };
-
-  draw();
-  return { amps, turn };
-}
-
 $("q6-figure").innerHTML = $("figure").innerHTML;
 const q6 = makeFigure($("q6-figure"), 0);
 const main = makeFigure($("figure"), 53.1301, () => resetTally());  // (0.6, 0.8)
@@ -358,48 +197,12 @@ $("run-h").onclick = async () => {
 };
 
 // ---- Questions --------------------------------------------------------------
-// "0.75", "3/4", "sqrt(3)/2", "-√3/2", "75%"; NaN if it's something else
-function number(text) {
-  const part = s => {
-    const m = s.match(/^(-?)(\d*\.?\d*)(?:(?:sqrt|√)\(?(\d+\.?\d*)\)?)?$/);
-    if (!m || (!m[2] && !m[3])) return NaN;
-    return (m[1] ? -1 : 1) * (m[2] ? +m[2] : 1) * (m[3] ? Math.sqrt(m[3]) : 1);
-  };
-  let s = text.toLowerCase().replace(/[\s*]/g, "").replace(/−/g, "-"), scale = 1;
-  if (s.endsWith("%")) s = s.slice(0, -1), scale = 0.01;
-  const [top, bottom, extra] = s.split("/");
-  return extra !== undefined ? NaN : part(top) / (bottom === undefined ? 1 : part(bottom)) * scale;
-}
-const close = (x, y) => Math.abs(x - y) < 0.006;
-
-// Returns "" if right, else a hint
-function mistake(form) {
-  if (form.id === "q6") {
+runQuestions({
+  q6() {
     const [, b] = q6.amps();
     if (b * b < 0.72 || b * b > 0.78) return `Yours gives 1 with probability ${fmt(b * b)}. You want 0.75.`;
     return b < 0 ? "" : "The probability is right. Now make the amplitude for |1⟩ negative.";
-  }
-  if (form.dataset.answer) {
-    const x = number(form.querySelector("input").value);
-    if (Number.isNaN(x)) return "Type a number, like 0.25, 1/4 or sqrt(3)/2.";
-    if (close(x, +form.dataset.answer)) return "";
-    const near = form.dataset.near.split(";").map(s => s.split(/:(.*)/s)).find(([v]) => close(x, +v));
-    return near ? near[1] : "Not quite. Remember that a² + b² = 1, and the squares are the probabilities.";
-  }
-  const picked = form.querySelector("input:checked");
-  return !picked ? "Pick an answer first." : picked.value === "yes" ? "" : picked.dataset.why;
-}
-
-const forms = [...document.querySelectorAll("#questions form")];
-forms.forEach(form => form.onsubmit = e => {
-  e.preventDefault();
-  const hint = mistake(form), out = form.querySelector(".feedback");
-  out.className = "feedback " + (hint ? "wrong" : "right");
-  out.textContent = hint || form.dataset.right;
-  if (!hint) form.dataset.solved = "yes";
-  const solved = forms.filter(f => f.dataset.solved).length;
-  $("score").textContent = solved < forms.length ? `${solved} of ${forms.length} solved`
-    : "All 6 solved.";
+  },
 });
 </script>
 </body>
